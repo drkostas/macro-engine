@@ -12,7 +12,10 @@ export const MAX_DEFICIT = 1200; // safety cap; above risks metabolic adaptation
 export type Safety = "green" | "yellow" | "red";
 
 export interface DeficitFromGoal {
+  /** The deficit to plan with: `required_deficit`, capped at MAX_DEFICIT. */
   daily_deficit: number;
+  /** The daily deficit that reaches the goal by the target date, with no cap. */
+  required_deficit: number;
   fat_to_lose_kg: number;
   timeline_weeks: number;
   weekly_rate_pct: number;
@@ -56,7 +59,7 @@ export function computeDeficitFromGoal(opts: {
   const fatToLose = weightKg - targetWeight;
 
   if (fatToLose <= 0) {
-    return { daily_deficit: 0, fat_to_lose_kg: 0, timeline_weeks: 0, weekly_rate_pct: 0, safety: "green" };
+    return { daily_deficit: 0, required_deficit: 0, fat_to_lose_kg: 0, timeline_weeks: 0, weekly_rate_pct: 0, safety: "green" };
   }
 
   const availableDays = Math.max(daysBetween(today, targetDate), 1);
@@ -74,6 +77,7 @@ export function computeDeficitFromGoal(opts: {
 
   return {
     daily_deficit: pyRound(cappedDeficit),
+    required_deficit: pyRound(rawDeficit),
     fat_to_lose_kg: pyRound(fatToLose, 1),
     timeline_weeks: pyRound(availableWeeks, 1),
     weekly_rate_pct: pyRound(weeklyRatePct, 2),

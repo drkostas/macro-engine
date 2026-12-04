@@ -55,12 +55,19 @@ export interface TdeeComponents {
 
 // -- TDEE --------------------------------------------------------------------
 
+/**
+ * Calories from walking, at 0.000423 kcal per step per kg.
+ *
+ * `runSteps` are the steps a run already counts (about 1300 a km), taken out so they are not
+ * counted twice. That estimate can take out more than the run really added, so what is left is
+ * kept at MIN_NEAT_STEPS or more. On a day without a run the steps are counted as they are.
+ */
 export function computeStepCalories(
   steps: number,
   weightKg: number,
   runSteps: number = 0,
 ): number {
-  const neatSteps = Math.max(steps - runSteps, MIN_NEAT_STEPS);
+  const neatSteps = runSteps > 0 ? Math.max(steps - runSteps, MIN_NEAT_STEPS) : steps;
   return Math.round(neatSteps * 0.000423 * weightKg * 100) / 100;
 }
 

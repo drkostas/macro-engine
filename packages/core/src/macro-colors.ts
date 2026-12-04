@@ -15,10 +15,18 @@ export function progressColor(pct: number): string {
   return "text-danger";
 }
 
-/** Status colors for deficit adherence */
+/**
+ * Status color for a day's deficit against its goal. `actual` is the deficit reached (burned minus
+ * eaten, negative when more was eaten), `goal` the daily deficit goal.
+ *
+ * Success when the goal was reached, warning for a deficit short of it, danger only when more was
+ * eaten than burned. A day in deficit is still a day in deficit however far short it fell, so it
+ * reads apart from a day that went over.
+ */
 export function deficitColor(actual: number, goal: number): string {
   if (goal <= 0) return "text-text-muted";
   if (actual >= goal) return "text-success";
-  if (actual >= goal - 100) return "text-warning";
-  return "text-danger";
+  if (actual > 0) return "text-warning";
+  if (actual < 0) return "text-danger";
+  return "text-text-muted";
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- `computeStepCalories` counts the steps as they are on a day without a run. Before, any count under 3000 was raised to 3000 on every day, so 1500 measured steps were counted as 3000. The 3000 floor now applies only when a run's steps are taken out, which is what it is for.
+- `deficitColor` is `text-warning` for any deficit short of the goal and `text-danger` only when more was eaten than burned, so a day in deficit reads apart from a day that went over. Before, a deficit more than 100 kcal short of the goal was `text-danger` too. A day exactly even is `text-text-muted`.
+- `computeDeficitFromGoal` also returns `required_deficit`, the daily deficit that reaches the goal by the target date with no cap. `daily_deficit` is still that number capped at 1200 kcal, for planning.
+
 ## 0.5.2
 
 - A README for the npm page, and an MIT LICENSE file in the package.
