@@ -6,6 +6,8 @@
 
 import type { Tier } from "./safety-rails";
 import type { DayPoint } from "./body-comp";
+import type { WeighIn } from "./weigh-in";
+import { byDate, residualSumOfSquares, slopeKgPerDay, spanDays } from "./weight-trend";
 
 // ============================================================================
 // M5.1 Adaptive TDEE
@@ -108,47 +110,96 @@ export function recommendDietBreak(deficitDurationDays: number): DietBreakLevel 
 // M5.4 Plateau Detection
 // ============================================================================
 
-const PLATEAU_MIN_DAYS = 21;
-const PLATEAU_SLOPE_THRESHOLD_KG_PER_WK = 0.185;
-const PLATEAU_WATER_DAYS = 14;
+/** Calendar days of weigh-ins needed before any plateau is judged. */
+export const PLATEAU_MIN_DAYS = 21;
+/** Weigh-ins needed in that history, about two a week over three weeks. */
+export const PLATEAU_MIN_WEIGH_INS = 6;
+/** Weekly change, in kg, within which weight counts as not moving. */
+export const PLATEAU_SLOPE_THRESHOLD_KG_PER_WK = 0.185;
+/** The shortest stall that counts as a plateau at all. */
+export const PLATEAU_MIN_STALL_DAYS = 7;
+/** A stall shorter than this is typed as water. */
+export const PLATEAU_WATER_DAYS = 14;
 
 export type PlateauType = "adaptation" | "intake_creep" | "water" | "recomp";
 
 export interface PlateauResult {
   isPlateau: boolean;
+  /** Weekly change in kg over all the weigh-ins given (negative is a loss). */
   emaSlopeKgPerWk: number;
   type: PlateauType | null;
+  /** Calendar days of the recent stall, 0 when weight is still moving. */
   daysStalled: number;
 }
 
-function linearSlopePerDay(weights: number[]): number {
-  const n = weights.length;
-  if (n < 2) return 0;
-  const xMean = (n - 1) / 2;
-  const yMean = weights.reduce((s, v) => s + v, 0) / n;
-  let num = 0, den = 0;
-  for (let i = 0; i < n; i++) {
-    num += (i - xMean) * (weights[i] - yMean);
-    den += (i - xMean) ** 2;
+/**
+ * The scale's own resolution, in kg. Weigh-ins that a line fits more closely than this are
+ * treated as fitting it to this much, so two exact lines are never preferred to one for no reason.
+ */
+export const PLATEAU_SCALE_NOISE_KG = 0.05;
+
+/**
+ * Calendar days of the recent stall, ending at the last weigh-in, or 0 when weight is still
+ * moving.
+ *
+ * The weigh-ins are fitted by one straight line and by two (a break, with at least three
+ * weigh-ins on each side). Two lines are taken only when they explain the weigh-ins clearly
+ * better, judged by BIC (the second line costs three more parameters). The stall is the part
+ * after the break, or all of it with one line, when that part's slope is within the plateau
+ * threshold. Only a stall of PLATEAU_MIN_STALL_DAYS or more makes a plateau.
+ */
+export function stalledDays(weighIns: readonly WeighIn[]): number {
+  const w = byDate(weighIns);
+  const n = w.length;
+  if (n < 3) return 0;
+  const floor = n * PLATEAU_SCALE_NOISE_KG ** 2;
+  const bic = (sse: number, params: number) => n * Math.log(Math.max(sse, floor) / n) + params * Math.log(n);
+
+  let recent = w;
+  let bestK = -1;
+  let bestSse = Infinity;
+  for (let k = 3; k <= n - 3; k++) {
+    const sse = residualSumOfSquares(w.slice(0, k)) + residualSumOfSquares(w.slice(k));
+    if (sse < bestSse - 1e-12) {
+      bestSse = sse;
+      bestK = k;
+    }
   }
-  return den ? num / den : 0;
+  if (bestK > 0 && bic(bestSse, 5) < bic(residualSumOfSquares(w), 2)) recent = w.slice(bestK);
+
+  const slope = slopeKgPerDay(recent);
+  if (slope === null || Math.abs(slope * 7) > PLATEAU_SLOPE_THRESHOLD_KG_PER_WK) return 0;
+  return spanDays(recent);
 }
 
+/**
+ * Whether weight has stopped moving, and the likely reason.
+ *
+ * It needs PLATEAU_MIN_DAYS of weigh-ins, at least PLATEAU_MIN_WEIGH_INS of them. A plateau is a
+ * recent stall of PLATEAU_MIN_STALL_DAYS or more. It is typed as adaptation when hunger is up,
+ * otherwise as water under PLATEAU_WATER_DAYS (a short stall during steady loss is usually water
+ * held back), and as intake creep from there. Improving strength reads as recomposition, and an
+ * unstable TDEE estimate means no plateau can be judged.
+ */
 export function detectPlateau(
-  weightDays: DayPoint[],
+  weighIns: readonly WeighIn[],
   opts: {
     hungerElevated?: boolean;
     strengthImproving?: boolean;
     tdeeStable: boolean;
   },
 ): PlateauResult {
-  if (weightDays.length < PLATEAU_MIN_DAYS) {
+  const slope = slopeKgPerDay(weighIns);
+  if (
+    slope === null ||
+    weighIns.length < PLATEAU_MIN_WEIGH_INS ||
+    spanDays(weighIns) < PLATEAU_MIN_DAYS
+  ) {
     return { isPlateau: false, emaSlopeKgPerWk: 0, type: null, daysStalled: 0 };
   }
 
-  const slopePerDay = linearSlopePerDay(weightDays.map((d) => d.weightKg));
-  const slopePerWk = slopePerDay * 7;
-  const daysStalled = weightDays.length;
+  const slopePerWk = slope * 7;
+  const daysStalled = stalledDays(weighIns);
 
   if (opts.strengthImproving) {
     return {
@@ -157,14 +208,7 @@ export function detectPlateau(
     };
   }
 
-  if (!opts.tdeeStable) {
-    return {
-      isPlateau: false, emaSlopeKgPerWk: slopePerWk,
-      type: null, daysStalled,
-    };
-  }
-
-  if (Math.abs(slopePerWk) > PLATEAU_SLOPE_THRESHOLD_KG_PER_WK) {
+  if (!opts.tdeeStable || daysStalled < PLATEAU_MIN_STALL_DAYS) {
     return {
       isPlateau: false, emaSlopeKgPerWk: slopePerWk,
       type: null, daysStalled,

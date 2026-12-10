@@ -67,8 +67,15 @@ export function computeStepCalories(
   weightKg: number,
   runSteps: number = 0,
 ): number {
-  const neatSteps = runSteps > 0 ? Math.max(steps - runSteps, MIN_NEAT_STEPS) : steps;
-  return Math.round(neatSteps * 0.000423 * weightKg * 100) / 100;
+  return Math.round(neatSteps(steps, runSteps) * 0.000423 * weightKg * 100) / 100;
+}
+
+/**
+ * The steps that count as walking: all of them on a day without a run, and on a run day the
+ * steps left once the run's own are taken out, kept at MIN_NEAT_STEPS or more.
+ */
+export function neatSteps(steps: number, runSteps: number = 0): number {
+  return runSteps > 0 ? Math.max(steps - runSteps, MIN_NEAT_STEPS) : steps;
 }
 
 export function computeRunCalories(
