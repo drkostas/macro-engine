@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+Weight trends are fitted over the dates of the weigh-ins, and the day-end target counts walking steps like the in-day target. The signatures of `detectPlateau`, `computeWeeklyRatePct` and `checkRateCap` change, so callers pass dated weigh-ins.
+
+- `weight-trend` is new. `slopeKgPerDay` fits weight against calendar days, `spanDays` and `lastDays` read a list of weigh-ins by date, and `residualSumOfSquares` says how well one line fits them. Before, every trend treated each position in a list as one day, so five weigh-ins across a month read as five days and the weekly rate came out about six times too steep.
+- `computeWeeklyRatePct(weighIns, currentWeightKg?)` and `checkRateCap(weighIns, ...)` take dated weigh-ins. A 7-day or 14-day window whose weigh-ins span less than half its days gives no rate (`null`), because a slope from two weigh-ins a day apart is mostly water. The status is the new `"unknown"` when the last 7 days give no rate.
+- `detectPlateau(weighIns, opts)` takes dated weigh-ins and needs 21 days of them, at least 6. `daysStalled` is now the measured length of the recent stall (`stalledDays`), found by fitting one line or two with a break and keeping two only when BIC says they fit clearly better. A stall of 7 days or more is a plateau, and one shorter than 14 days is typed as water. Before, `daysStalled` was the number of points given, so water could never be returned.
+- `computeActualTarget` takes `runSteps`, the steps the day's runs already count, and takes them out of the walking steps by the same rule as `computeStepCalories` (the new `neatSteps`). Without `runSteps` it gives the same result as before.
+
 ## 0.6.0
 
 - `computeStepCalories` counts the steps as they are on a day without a run. Before, any count under 3000 was raised to 3000 on every day, so 1500 measured steps were counted as 3000. The 3000 floor now applies only when a run's steps are taken out, which is what it is for.

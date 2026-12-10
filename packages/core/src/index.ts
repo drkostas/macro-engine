@@ -1,6 +1,6 @@
 // Auto-generated barrel.
 
-export { AdaptiveTdeeResult, DietBreakLevel, PlateauResult, PlateauType, computeAdaptiveTdee, computeRefeedPressureScore, detectPlateau, recommendDietBreak } from "./adaptive";
+export { AdaptiveTdeeResult, DietBreakLevel, PLATEAU_MIN_DAYS, PLATEAU_MIN_STALL_DAYS, PLATEAU_MIN_WEIGH_INS, PLATEAU_SCALE_NOISE_KG, PLATEAU_SLOPE_THRESHOLD_KG_PER_WK, PLATEAU_WATER_DAYS, PlateauResult, PlateauType, computeAdaptiveTdee, computeRefeedPressureScore, detectPlateau, recommendDietBreak, stalledDays } from "./adaptive";
 export { AlcoholDisplacement, DrinkEntry, ETHANOL_DENSITY, computeAlcoholDisplacement, computeDrinkEntry, fatOxidationPauseHours } from "./alcohol";
 export { FoodCategory, SHRINK_PRIORITY, autoCategorizeFood } from "./auto-categorize";
 export { ALL_METHODS, CreatineWaterOpts, DayPoint, ForbesResult, Method, NavyTapeInputs, OverlayResult, biaCreatineCorrection, creatineWaterAdjustment, effectiveSigmaKg, forbesEnergyDensityKcalPerKg, glycogenWaterOverlay, methodSigmaKg, navyTapeBfPct, navyTapeFfmKg, partitionWeightChange, personalKcalPerKg } from "./body-comp";
@@ -12,7 +12,7 @@ export { DEFAULT_PACE_BY_ZONE, EPOC_BY_ZONE, GYM_EPOC_FRACTION, GYM_KCAL_PER_MIN
 export { WaterTargets, computeSodiumTarget, computeWaterTarget, effectiveHydration, isHyponatremiaRisk } from "./hydration";
 export { ALL_INJURY_TYPES, InjuryNutritionModule, InjuryPhase, InjuryType, classifyInjuryPhase, getInjuryModule, injuredEaHardFloor, injuryProteinGPerKg } from "./injured";
 export { MACRO_COLORS, deficitColor, progressColor } from "./macro-colors";
-export { CARB_TARGETS_G_PER_KG, DEFAULT_SLOTS, MacroTargetOptions, MacroTargets as MacroTargetsGPerKg, SLOT_DISTRIBUTION, SlotBudget as SlotBudgetProportional, TdeeComponents, applyAlcoholOffset, computeMacroTargets as computeMacroTargetsGPerKg, computeRunCalories, computeSlotTargets, computeStepCalories, computeTdee, fatOxidationPauseHours as fatOxidationPauseHoursSimple, redistributeRemaining } from "./macro-engine";
+export { CARB_TARGETS_G_PER_KG, DEFAULT_SLOTS, MacroTargetOptions, MacroTargets as MacroTargetsGPerKg, SLOT_DISTRIBUTION, SlotBudget as SlotBudgetProportional, TdeeComponents, applyAlcoholOffset, computeMacroTargets as computeMacroTargetsGPerKg, computeRunCalories, computeSlotTargets, computeStepCalories, computeTdee, neatSteps, fatOxidationPauseHours as fatOxidationPauseHoursSimple, redistributeRemaining } from "./macro-engine";
 export { ALL_BANDS, Band, MacroContextResult, MacroTargets, MacroTargetsLegacyShape, carbGPerKg, carbTargetG, classifyBand, computeMacroTargets, computeMacroTargetsFromContext, computeTrainingLoad, fiberTargetG, proteinGPerKg } from "./macro-targets";
 export { MILESTONES, Milestone, Stats, evaluateMilestones } from "./milestones";
 export { MODE_COPY, ModeCopy, gateReasonCopy, transitionReasonCopy } from "./mode-copy";
@@ -45,3 +45,4 @@ export { EngagementState, Engagement, WEEK_ENGAGEMENT_FLOOR_DAYS, WEEK_WINDOW_DA
 export { DayRow as AdaptiveDayRow, contributes as contributesToAdaptiveTdee, countDeficitDuration, buildDayPoints } from "./adaptive-input";
 export { DAY_SLOTS, DaySlot, DEFAULT_MEAL_KCAL, slotForHour, emptySlots, nextMealSlot, slotsRemaining, slotBudget, SLOT_KCAL_SHARES, slotBudgetByShare } from "./meal-slots";
 export { MealProteinLevel, MealProteinThresholds, MPS_G_PER_KG, PLENTY_G_PER_KG, mealProteinThresholds, mealProteinLevel } from "./meal-protein";
+export { byDate, lastDays, residualSumOfSquares, slopeKgPerDay, spanDays } from "./weight-trend";

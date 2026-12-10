@@ -1,6 +1,6 @@
 {
   "name": "macro-engine-core",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Nutrition engine core — TDEE, macro targets, safety rails, meal solver. Pure logic, zero runtime deps.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -180,6 +180,10 @@
     "./weigh-in": {
       "types": "./dist/weigh-in.d.ts",
       "default": "./dist/weigh-in.js"
+    },
+    "./weight-trend": {
+      "types": "./dist/weight-trend.d.ts",
+      "default": "./dist/weight-trend.js"
     }
   },
   "files": [

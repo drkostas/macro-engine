@@ -14,6 +14,8 @@
 // ============================================================================
 
 import { mealProteinLevel } from "./meal-protein";
+import type { WeighIn } from "./weigh-in";
+import { byDate, lastDays, slopeKgPerDay, spanDays } from "./weight-trend";
 
 export const HYSTERESIS_PCT = 1.0;
 
@@ -245,7 +247,8 @@ export function applyFloor(
 // 5-TIER RATE CAP (M1.4)
 // ============================================================================
 
-export type RateStatus = "green" | "yellow" | "red" | "suppressed";
+/** `"unknown"` when the last 7 days hold too few weigh-ins to give a rate. */
+export type RateStatus = "green" | "yellow" | "red" | "suppressed" | "unknown";
 
 export interface RateCap {
   softPctPerWk: number;
@@ -253,7 +256,8 @@ export interface RateCap {
 }
 
 export interface RateCheckResult {
-  rate7DayPct: number;
+  /** Weekly change as a percent of body weight (negative is a loss), or null with too few weigh-ins. */
+  rate7DayPct: number | null;
   rate14DayPct: number | null;
   status: RateStatus;
   softCap: number;
@@ -284,41 +288,56 @@ export function getRateCap(tier: Tier, mode: FloorMode = "standard"): RateCap {
   return { softPctPerWk: soft, hardPctPerWk: hard };
 }
 
+/**
+ * Weekly change in weight as a percent of `currentWeightKg` (the last weigh-in when not given),
+ * from the slope over the weigh-ins' calendar dates. Negative is a loss.
+ * Throws when no line can be fitted (fewer than two weigh-ins, or all on one date).
+ */
 export function computeWeeklyRatePct(
-  dailyWeights: number[], currentWeightKg?: number,
+  weighIns: readonly WeighIn[], currentWeightKg?: number,
 ): number {
-  if (dailyWeights.length < 2) {
-    throw new Error(`Need at least 2 daily weights, got ${dailyWeights.length}`);
+  const slope = slopeKgPerDay(weighIns);
+  if (slope === null) {
+    throw new Error(`Need weigh-ins on at least 2 dates, got ${weighIns.length} weigh-ins`);
   }
-  const ref = currentWeightKg ?? dailyWeights[dailyWeights.length - 1];
-  const n = dailyWeights.length;
-  const meanX = (n - 1) / 2;
-  const meanY = dailyWeights.reduce((a, b) => a + b, 0) / n;
-  let num = 0, den = 0;
-  for (let i = 0; i < n; i++) {
-    num += (i - meanX) * (dailyWeights[i] - meanY);
-    den += (i - meanX) ** 2;
-  }
-  const slopeKgPerDay = num / den;
-  return ((slopeKgPerDay * 7) / ref) * 100;
+  const sorted = byDate(weighIns);
+  const ref = currentWeightKg ?? sorted[sorted.length - 1].weightKg;
+  return ((slope * 7) / ref) * 100;
 }
 
+/**
+ * The weekly rate over the `days` calendar days ending at the last weigh-in, or null when that
+ * window's weigh-ins span fewer than half its days. A slope from two weigh-ins a day apart is
+ * mostly the day-to-day swing of body water, not a trend.
+ */
+function windowRatePct(
+  weighIns: readonly WeighIn[], days: number, currentWeightKg: number,
+): number | null {
+  if (weighIns.length === 0) return null;
+  const sorted = byDate(weighIns);
+  const inWindow = lastDays(sorted, days, sorted[sorted.length - 1].date);
+  if (spanDays(inWindow) < Math.floor(days / 2)) return null;
+  const slope = slopeKgPerDay(inWindow);
+  return slope === null ? null : ((slope * 7) / currentWeightKg) * 100;
+}
+
+/**
+ * Whether weight is coming off faster than the tier allows, over the last 7 and 14 calendar days
+ * of weigh-ins. Before day 14 of a cut the status is `"suppressed"`, since the first weeks are
+ * mostly water and glycogen. `"red"` needs both windows over the hard cap, `"yellow"` the 7-day
+ * window over the soft cap, and `"unknown"` means the last 7 days hold too few weigh-ins to judge.
+ */
 export function checkRateCap(
-  weights: number[],
+  weighIns: readonly WeighIn[],
   tier: Tier,
   mode: FloorMode,
   currentWeightKg: number,
   daysSinceCutStart: number,
 ): RateCheckResult {
   const cap = getRateCap(tier, mode);
-
-  const safeRate = (ws: number[]): number => {
-    if (ws.length < 2) return 0;
-    return computeWeeklyRatePct(ws, currentWeightKg);
-  };
+  const rate7 = windowRatePct(weighIns, 7, currentWeightKg);
 
   if (daysSinceCutStart < 14) {
-    const rate7 = safeRate(weights.slice(-7));
     return {
       rate7DayPct: rate7, rate14DayPct: null,
       status: "suppressed",
@@ -326,15 +345,16 @@ export function checkRateCap(
     };
   }
 
-  const rate7 = safeRate(weights.slice(-7));
-  const rate14 = weights.length >= 14 ? safeRate(weights.slice(-14)) : null;
+  const rate14 = windowRatePct(weighIns, 14, currentWeightKg);
 
   // Magnitudes (ignore gains for a cut)
-  const rate7Mag = rate7 < 0 ? -rate7 : 0;
+  const rate7Mag = rate7 !== null && rate7 < 0 ? -rate7 : 0;
   const rate14Mag = rate14 !== null && rate14 < 0 ? -rate14 : 0;
 
   let status: RateStatus;
-  if (rate7Mag > cap.hardPctPerWk && rate14 !== null && rate14Mag > cap.hardPctPerWk) {
+  if (rate7 === null) {
+    status = "unknown";
+  } else if (rate7Mag > cap.hardPctPerWk && rate14 !== null && rate14Mag > cap.hardPctPerWk) {
     status = "red";
   } else if (rate7Mag > cap.softPctPerWk) {
     status = "yellow";
