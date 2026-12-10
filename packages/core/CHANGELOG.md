@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+Each diet mode now gives a day's calorie target, from one number per mode that the user may choose within the range the mode's own description states.
+
+- `mode-calories` is new. `MODE_CALORIE_RULES` names each mode's number, its unit, its range and its default. These are a standard cut's daily deficit (0 to `MAX_DEFICIT`, default 500), an aggressive cut's (700 to 1200, default 800), a reverse diet's weekly step back (50 to 150 kcal a week, default 100), maintenance's and injured's offset from the TDEE (minus 5 to plus 5 percent, default 0) and a lean bulk's daily surplus (250 to 350, default 300).
+- `validateModeSetting` says whether a number is allowed and, if not, why. `modeSetting` gives the number in force, the user's when allowed and the default otherwise.
+- `plannedDeficitForMode` gives the day's planned deficit, negative for a surplus. A reverse diet starts from the deficit it began with and gives back one step in each week it has started, plans no surplus on the way down, and plans no deficit from its 42-day limit or when its start is unknown.
+- `applyModeFloor` applies the energy floor for any mode. Aggressive uses the aggressive floor, injured the stricter injured floor (`injuredEaHardFloor`), and every other mode the standard one.
+
 ## 0.7.0
 
 Weight trends are fitted over the dates of the weigh-ins, and the day-end target counts walking steps like the in-day target. The signatures of `detectPlateau`, `computeWeeklyRatePct` and `checkRateCap` change, so callers pass dated weigh-ins.

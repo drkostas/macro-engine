@@ -46,3 +46,4 @@ export { DayRow as AdaptiveDayRow, contributes as contributesToAdaptiveTdee, cou
 export { DAY_SLOTS, DaySlot, DEFAULT_MEAL_KCAL, slotForHour, emptySlots, nextMealSlot, slotsRemaining, slotBudget, SLOT_KCAL_SHARES, slotBudgetByShare } from "./meal-slots";
 export { MealProteinLevel, MealProteinThresholds, MPS_G_PER_KG, PLENTY_G_PER_KG, mealProteinThresholds, mealProteinLevel } from "./meal-protein";
 export { byDate, lastDays, residualSumOfSquares, slopeKgPerDay, spanDays } from "./weight-trend";
+export { MODE_CALORIE_RULES, ModeCalorieRule, ModeCalorieSettings, ModeFloor, ModeSettingKind, PlannedDeficit, SettingCheck, applyModeFloor, modeSetting, plannedDeficitForMode, validateModeSetting } from "./mode-calories";
