@@ -36,7 +36,7 @@ export { PortionBand, MIN_OBSERVATIONS, GENERIC_BANDS, bandFor } from "./portion
 export { Quantity, ResolvableItem, ResolvedItem, WeighMethod, BITE_FRACTION, BITE_DEFAULT_G, ResolveInput, ResolveResult, resolveQuantities } from "./meal-quantity";
 export { CatalogEntry, fastParse } from "./meal-fast-path";
 export { SlotStats, HistoryStats, MIN_MEALS, FALLBACK_SLOT_KCAL, FALLBACK_DAY_KCAL, MIN_SHARE_OF_SLOT, MIN_OVERSHOOT_KCAL, SLOT_SIGMA, DAY_SIGMA, amountsWereStated, slotCeiling, dayCeiling, PlausibilityInput, PlausibilityResult, enforcePlausibility } from "./meal-plausibility";
-export { KCAL_PER_KG, DayIn, DaySource, DayOut, reconcile } from "./energy-reconcile";
+export { KCAL_PER_KG, DayIn, DaySource, DayOut, isEstimate, reconcile } from "./energy-reconcile";
 export { isObservedDay } from "./observed-day";
 export { ALL_SLOTS, Slot, COVERAGE_FLOOR, STREAK_MAX_GAP_DAYS, slotCoverage, meetsCoverageFloor, daysBetween } from "./coverage";
 export { WindowDay, DeficitWindow, countsForDeficit, deficitWindow, windowLabel } from "./deficit-window";
