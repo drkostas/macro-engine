@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+- The explanation each injury module gives (`getInjuryModule(type).rationale`) is a plain sentence. It was written in shorthand ("Gelatin + vit C 30-60 min pre-rehab", "post-TBI"), which an app showing it passed on to the person reading it. Every supplement, dose, timing and citation is kept, and the labels and supplement lists are unchanged.
+
 ## 0.10.0
 
 The drinks a hydration log offers and a day's effective water are in core, the caffeine allowance is judged on the day's caffeine, and core gives the body composition between two measurements and when to offer the screening.
