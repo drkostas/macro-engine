@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+The deficit streak and the weight lost, which the milestones are judged on, are computed in core, so an app no longer copies them.
+
+- `streak` is new. `computeStreak` gives the current and the longest run of consecutive days that met their deficit, less 100 kcal (`STREAK_SLACK_KCAL`), from closed days passed newest first. A day the caller leaves out is a calendar gap and ends a run, so a caller that trusts only some days (closed by a person, or with every meal logged) passes only those. It is the function the web app's streak route used, unchanged.
+- `largestWeightDropKg` gives the most weight lost, the largest drop from a reading to any later one, rounded to 0.1 kg. The highest reading minus the lowest one, in any order, would report a gain from 70 kg to 75 kg as 5 kg lost.
+
 ## 0.8.0
 
 Each diet mode now gives a day's calorie target, from one number per mode that the user may choose within the range the mode's own description states.
