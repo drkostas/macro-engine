@@ -1,6 +1,6 @@
 {
   "name": "macro-engine-core",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Nutrition engine core — TDEE, macro targets, safety rails, meal solver. Pure logic, zero runtime deps.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -192,6 +192,30 @@
     "./weight-trend": {
       "types": "./dist/weight-trend.d.ts",
       "default": "./dist/weight-trend.js"
+    },
+    "./meal-variations": {
+      "types": "./dist/meal-variations.d.ts",
+      "default": "./dist/meal-variations.js"
+    },
+    "./profile-settings": {
+      "types": "./dist/profile-settings.d.ts",
+      "default": "./dist/profile-settings.js"
+    },
+    "./recent-meals": {
+      "types": "./dist/recent-meals.d.ts",
+      "default": "./dist/recent-meals.js"
+    },
+    "./reminders": {
+      "types": "./dist/reminders.d.ts",
+      "default": "./dist/reminders.js"
+    },
+    "./tour": {
+      "types": "./dist/tour.d.ts",
+      "default": "./dist/tour.js"
+    },
+    "./undo": {
+      "types": "./dist/undo.d.ts",
+      "default": "./dist/undo.js"
     }
   },
   "files": [

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.0
+
+The general parts of food entry are in the core, so an app gets recent meals, favourites, meal variations, undo, reminders, profile settings and a guided tour without writing their rules again.
+
+- `recent-meals` is new. `recentMeals(rows, { today, slot })` and `recentMealsBySlot` rank the meals eaten in the last 14 days (`RECENT_MEAL_DAYS`) by how often and then how lately, at most 5 (`RECENT_MEAL_LIMIT`). A meal is the set of foods in it (`mealKey`), so the same plate with slightly different grams counts as one meal, and the latest time it was eaten is offered with its own items, macros and row id. The window ends on the day the caller passes, and a meal dated after it or marked planned is left out. A meal logged from a preset is known by its preset (`rowKey`), and a quick-add item by its name, since its id is made from the time.
+- `favouriteIngredients(list)` gives the favourite ingredients by name, and `withFavourite(list, id, on)` sets one mark in a new list so a picker can show it at once and put the old list back if saving fails.
+- `meal-variations` is new. A `VariationSet` holds side-by-side versions of one meal. `addVariation` copies the active one by default, `setActivePortions` edits only the active one, `removeVariation` never drops the last one and moves the active mark to a neighbour, and ids are never reused. `variationName` uses a typed name or the two foods with the most calories, `variationTotals` adds the portions, and `budgetDelta` says whether a variation is on its budget within 50 kcal (`VARIATION_TOLERANCE_KCAL`), over or under. At most four (`MAX_VARIATIONS`).
+- `undo` is new. An `UndoStack` keeps up to five actions (`UNDO_MAX`) that can be taken back for 8 seconds (`UNDO_WINDOW_MS`). `takeUndo` hands back the newest live one, or one by id, and never the same one twice. The time is always passed in.
+- `reminders` is new. `DEFAULT_REMINDERS` lists a weigh-in, the four meals and closing the day, all off. `mergeReminders` builds the full list from what was saved and ignores an unknown id or a bad time, `applyReminderChanges` checks a change before it is saved, and `upcomingReminders(reminders, now, { days, doneToday })` is the list of notifications a phone should schedule for the next days, without today's past ones or the ones already answered (a slot logged or skipped, a weigh-in, a closed day). Times are local wall-clock times and stay so across a clock change.
+- `profile-settings` is new. `PROFILE_SETTINGS` gives each editable profile value its label, unit, range and step, and `validateProfilePatch(patch, { allowed, today })` refuses a value outside its range rather than clamping it, refuses a goal date that is not after the person's day, and answers an error per field.
+- `tour` is new. `tourBoxPosition` places a guided tour's box next to its target, flips it to the other side when it does not fit, and keeps it inside the window so its buttons can always be reached. `tourMove` moves between steps.
+
 ## 0.14.0
 
 - `guessCategory(name, macros?)` falls back to the macros per 100 g when the name matches nothing, through `autoCategorizeFood`, so a scanned product with an unhelpful name (a brand, a code) gets protein, carbs, fat, dairy, vegetable or fruit instead of the catch-all. The name still wins when it matches, and an unknown macro is never read as 0.

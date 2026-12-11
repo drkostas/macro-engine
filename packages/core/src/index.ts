@@ -49,3 +49,11 @@ export { MealProteinLevel, MealProteinThresholds, MPS_G_PER_KG, PLENTY_G_PER_KG,
 export { byDate, lastDays, residualSumOfSquares, slopeKgPerDay, spanDays } from "./weight-trend";
 export { MODE_CALORIE_RULES, ModeCalorieRule, ModeCalorieSettings, ModeFloor, ModeSettingKind, PlannedDeficit, SettingCheck, applyModeFloor, modeSetting, plannedDeficitForMode, validateModeSetting } from "./mode-calories";
 export { MEAL_LOG_CSV_COLUMNS, MealLogRow, csvCell, ingredientsText, mealLogCsv } from "./meal-log-csv";
+
+// Food entry: recent meals, variations, undo, reminders, profile settings and the guided tour (macro-engine#352).
+export { LoggedMeal, RecentMeal, RecentMealItem, RecentMealOptions, RECENT_MEAL_DAYS, RECENT_MEAL_LIMIT, mealItems, mealKey, recentMeals, rowKey, recentMealsBySlot } from "./recent-meals";
+export { BudgetDelta, BudgetStatus, MAX_VARIATIONS, PortionMacros, VARIATION_TOLERANCE_KCAL, Variation, VariationSet, VariationTotals, activeVariation, addVariation, budgetDelta, removeVariation, renameVariation, setActivePortions, startVariations, switchVariation, variationName, variationTotals } from "./meal-variations";
+export { UNDO_MAX, UNDO_WINDOW_MS, UndoEntry, UndoStack, dismissUndo, emptyUndo, liveUndo, msUntilNextExpiry, pruneUndo, pushUndo, takeUndo } from "./undo";
+export { DEFAULT_REMINDERS, Reminder, ReminderChange, ReminderId, ScheduledReminder, UpcomingOptions, applyReminderChanges, clockText, mergeReminders, parseClock, upcomingReminders } from "./reminders";
+export { ChoiceSetting, DateSetting, NumberSetting, PROFILE_SETTINGS, PatchOptions, ProfileSetting, ProfileSettingKey, ProfileValue, validateProfilePatch } from "./profile-settings";
+export { TOUR_MARGIN, TourBox, TourMove, TourPlacement, TourRect, TourStep, tourBoxPosition, tourMove } from "./tour";
