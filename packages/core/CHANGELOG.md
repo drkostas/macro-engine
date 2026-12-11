@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+A product can be looked up by its barcode.
+
+- `lookupBarcode(code)` reads one product from Open Food Facts (`/api/v2/product/{code}.json`) and returns it as the same `Proposal` the name search gives. A code Open Food Facts does not have is `not_found`, a product whose label has no calories is `no_nutrition`, and a network failure or a server error is thrown rather than reported as not found.
+- `cleanBarcode(input)` keeps the digits of a scanned or typed code (7 to 14 of them) and drops spaces and hyphens. Leading zeros are left alone, because Open Food Facts adds them itself, and the check digit is not enforced, because some printed codes fail it.
+
 ## 0.10.1
 
 - The explanation each injury module gives (`getInjuryModule(type).rationale`) is a plain sentence. It was written in shorthand ("Gelatin + vit C 30-60 min pre-rehab", "post-TBI"), which an app showing it passed on to the person reading it. Every supplement, dose, timing and citation is kept, and the labels and supplement lists are unchanged.
