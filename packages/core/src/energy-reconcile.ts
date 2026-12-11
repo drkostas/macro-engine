@@ -4,7 +4,12 @@
  *  what was logged; one intake rate A closes the interval: an unlogged day eats A, a partly logged
  *  day eats its logged kcal plus A times the share of the day it did not log. Days before the
  *  first or after the last weigh-in borrow the nearest interval's A. With fewer than two weigh-ins
- *  nothing is solved and every day is unknown. */
+ *  nothing is solved and every day is unknown.
+ *
+ *  A day the person did not log can carry their own estimate of what they ate (`estimatedKcal`).
+ *  It takes the place of A for that day and counts as known in the interval's balance, so the
+ *  weight change is spread over the other unlogged days. Its source is "estimated": it is never an
+ *  observed day, because nothing was logged. */
 export const KCAL_PER_KG = 7700; // the constant body-comp already uses
 
 export interface DayIn {
@@ -15,9 +20,20 @@ export interface DayIn {
   /** share of the day's budget covered by logged or skipped slots, 0..1 */
   loggedShare: number;
   burn: number;
+  /** the person's own estimate of the whole day's intake, for a day that is not observed */
+  estimatedKcal?: number | null;
 }
 
-export type DaySource = "observed" | "partial" | "extrapolated" | "unknown";
+export type DaySource = "observed" | "estimated" | "partial" | "extrapolated" | "unknown";
+
+/** True when a day's intake is an estimate rather than what was logged: typed, part-filled or spread. */
+export function isEstimate(source: DaySource): boolean {
+  return source === "estimated" || source === "partial" || source === "extrapolated";
+}
+
+function estimated(d: DayIn): number | null {
+  return !d.observed && typeof d.estimatedKcal === "number" && Number.isFinite(d.estimatedKcal) && d.estimatedKcal >= 0 ? d.estimatedKcal : null;
+}
 
 export interface DayOut {
   date: string;
@@ -37,7 +53,13 @@ export function reconcile(weighIns: { date: string; weightKg: number }[], days: 
   });
   // With fewer than two weigh-ins nothing can be extrapolated, but an observed
   // day is still observed: its intake was logged, no scale needed.
-  if (w.length < 2) return days.map((d) => (d.observed ? { ...unknown(d), source: "observed" as const } : unknown(d)));
+  if (w.length < 2) {
+    return days.map((d) => {
+      if (d.observed) return { ...unknown(d), source: "observed" as const };
+      const e = estimated(d);
+      return e === null ? unknown(d) : { ...unknown(d), ate: e, deficit: e - d.burn, source: "estimated" as const };
+    });
+  }
 
   const out = new Map<string, DayOut>();
   const rates: { start: string; end: string; A: number }[] = [];
@@ -47,7 +69,9 @@ export function reconcile(weighIns: { date: string; weightKg: number }[], days: 
     const implied = (w[i + 1].weightKg - w[i].weightKg) * KCAL_PER_KG;
     let known = 0, unknownShare = 0, partialFixed = 0;
     for (const d of inRange) {
+      const e = estimated(d);
       if (d.observed) known += d.loggedKcal - d.burn;
+      else if (e !== null) known += e - d.burn;
       else { unknownShare += Math.max(0, 1 - d.loggedShare); partialFixed += d.loggedKcal - d.burn; }
     }
     const A = unknownShare > 0 ? (implied - known - partialFixed) / unknownShare : 0;
@@ -66,6 +90,8 @@ function fill(d: DayIn, A: number, start: string, end: string): DayOut {
   if (d.observed) {
     return { date: d.date, ate: d.loggedKcal, burn: d.burn, deficit: d.loggedKcal - d.burn, source: "observed", intervalStart: start, intervalEnd: end };
   }
+  const e = estimated(d);
+  if (e !== null) return { date: d.date, ate: e, burn: d.burn, deficit: e - d.burn, source: "estimated", intervalStart: start, intervalEnd: end };
   const ate = d.loggedKcal + A * Math.max(0, 1 - d.loggedShare);
   return { date: d.date, ate, burn: d.burn, deficit: ate - d.burn, source: d.loggedShare > 0 ? "partial" : "extrapolated", intervalStart: start, intervalEnd: end };
 }

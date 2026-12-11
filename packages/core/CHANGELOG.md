@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+A day nobody logged can carry the person's own estimate of what they ate.
+
+- `DayIn.estimatedKcal` is that estimate. `reconcile` uses it as the day's intake in place of the spread rate, counts it as known in the interval's balance (so the weight change is spread over the other unlogged days), and marks the day `estimated`. An observed day ignores it, and with fewer than two weigh-ins an estimated day keeps its estimate where a spread day is unknown.
+- `isEstimate(source)` says whether a day's intake is an estimate (`estimated`, `partial` or `extrapolated`) rather than what was logged, so a caller marks estimated days without listing the sources itself.
+
 ## 0.11.0
 
 A product can be looked up by its barcode.
