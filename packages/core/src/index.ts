@@ -48,3 +48,4 @@ export { DAY_SLOTS, DaySlot, DEFAULT_MEAL_KCAL, slotForHour, emptySlots, nextMea
 export { MealProteinLevel, MealProteinThresholds, MPS_G_PER_KG, PLENTY_G_PER_KG, mealProteinThresholds, mealProteinLevel } from "./meal-protein";
 export { byDate, lastDays, residualSumOfSquares, slopeKgPerDay, spanDays } from "./weight-trend";
 export { MODE_CALORIE_RULES, ModeCalorieRule, ModeCalorieSettings, ModeFloor, ModeSettingKind, PlannedDeficit, SettingCheck, applyModeFloor, modeSetting, plannedDeficitForMode, validateModeSetting } from "./mode-calories";
+export { MEAL_LOG_CSV_COLUMNS, MealLogRow, csvCell, ingredientsText, mealLogCsv } from "./meal-log-csv";

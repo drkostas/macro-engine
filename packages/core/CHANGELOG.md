@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- `mealLogCsv(rows)` writes the meal log as CSV for a person to keep or hand to a dietitian. One line per meal with its date, slot, source, calories, protein, carbs, fat, fiber, notes, weighing method, time logged and its ingredients as "name (grams g)". Cells are quoted only when they hold a comma, a quote or a line break, and lines end in CRLF. A date given as a JavaScript Date keeps its own calendar day instead of moving to the day before in UTC.
+- `csvCell` and `ingredientsText` are the two pieces it is built from.
+
 ## 0.12.0
 
 A day nobody logged can carry the person's own estimate of what they ate.
