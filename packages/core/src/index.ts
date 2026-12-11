@@ -3,13 +3,13 @@
 export { AdaptiveTdeeResult, DietBreakLevel, PLATEAU_MIN_DAYS, PLATEAU_MIN_STALL_DAYS, PLATEAU_MIN_WEIGH_INS, PLATEAU_SCALE_NOISE_KG, PLATEAU_SLOPE_THRESHOLD_KG_PER_WK, PLATEAU_WATER_DAYS, PlateauResult, PlateauType, computeAdaptiveTdee, computeRefeedPressureScore, detectPlateau, recommendDietBreak, stalledDays } from "./adaptive";
 export { AlcoholDisplacement, DrinkEntry, ETHANOL_DENSITY, computeAlcoholDisplacement, computeDrinkEntry, fatOxidationPauseHours } from "./alcohol";
 export { FoodCategory, SHRINK_PRIORITY, autoCategorizeFood } from "./auto-categorize";
-export { ALL_METHODS, CreatineWaterOpts, DayPoint, ForbesResult, Method, NavyTapeInputs, OverlayResult, biaCreatineCorrection, creatineWaterAdjustment, effectiveSigmaKg, forbesEnergyDensityKcalPerKg, glycogenWaterOverlay, methodSigmaKg, navyTapeBfPct, navyTapeFfmKg, partitionWeightChange, personalKcalPerKg } from "./body-comp";
+export { ALL_METHODS, BodyCompAnchor, BodyCompEstimate, CreatineWaterOpts, DayPoint, ForbesResult, Method, NavyTapeInputs, OverlayResult, biaCreatineCorrection, bodyCompFromAnchor, creatineWaterAdjustment, effectiveSigmaKg, forbesEnergyDensityKcalPerKg, glycogenWaterOverlay, methodSigmaKg, navyTapeBfPct, navyTapeFfmKg, partitionWeightChange, personalKcalPerKg } from "./body-comp";
 export { ClimateAdjustment, Environment, Sex as ClimateSex, climateAdjust } from "./climate";
 export { KCAL_PER_STEP_PER_KG, computeActualTarget } from "./day-close";
 export { DeficitFromGoal, KCAL_PER_KG_FAT, MAX_DEFICIT, Safety, computeDeficitFromGoal, pyRound } from "./deficit";
 export { DRINK_DATABASE, Drink } from "./drink-db";
 export { DEFAULT_PACE_BY_ZONE, EPOC_BY_ZONE, GYM_EPOC_FRACTION, GYM_KCAL_PER_MIN, HR_ZONE_MIDPOINTS, WorkoutStep, computeExerciseCalories, estimateStepCalories, estimateStepDurationMin, keytelKcalPerMin } from "./exercise-calories";
-export { WaterTargets, computeSodiumTarget, computeWaterTarget, effectiveHydration, isHyponatremiaRisk } from "./hydration";
+export { BEVERAGES, Beverage, BeverageKind, DayHydration, DrinkVolume, WaterTargets, beverageCaffeineMg, computeSodiumTarget, computeWaterTarget, dayEffectiveHydration, effectiveHydration, isHyponatremiaRisk } from "./hydration";
 export { ALL_INJURY_TYPES, InjuryNutritionModule, InjuryPhase, InjuryType, classifyInjuryPhase, getInjuryModule, injuredEaHardFloor, injuryProteinGPerKg } from "./injured";
 export { MACRO_COLORS, deficitColor, progressColor } from "./macro-colors";
 export { CARB_TARGETS_G_PER_KG, DEFAULT_SLOTS, MacroTargetOptions, MacroTargets as MacroTargetsGPerKg, SLOT_DISTRIBUTION, SlotBudget as SlotBudgetProportional, TdeeComponents, applyAlcoholOffset, computeMacroTargets as computeMacroTargetsGPerKg, computeRunCalories, computeSlotTargets, computeStepCalories, computeTdee, neatSteps, fatOxidationPauseHours as fatOxidationPauseHoursSimple, redistributeRemaining } from "./macro-engine";
@@ -24,7 +24,7 @@ export { ALLOWED_WINDOWS, DayRecord, ProgressionWindow, computeProgressionWindow
 export { RefeedIntensity, RefeedTargets, applyRefeedToCounter, computeRefeedTargets, isRefeedDay } from "./refeed";
 export { BiomarkerCadence, CounterStatus, DEFICIT_RATIO_THRESHOLD, DayEntry, DurationThresholds, FAT_FLOOR_HARD, FAT_FLOOR_SOFT_DEFAULT, FAT_TARGET_MAINTENANCE, FatBreachType, FatFloorResult, FatMode, FloorBreachType, FloorMode, FloorResult, HYSTERESIS_PCT, PROTEIN_FLOOR_G_PER_KG, PerMealProteinLevel, ProteinFloorResult, ProteinFloorStatus, REDS_EA_COEFFICIENT, RateCap, RateCheckResult, RateStatus, Sex, Tier, TierPolicy, applyFatFloor, applyFloor, checkPerMealProtein, checkProteinFloor, checkRateCap, classifyCounter, computeBmr, computeCounter, computeFatFloor, computeFloor, computeProteinFloor, computeTier, computeTierRaw, computeWeeklyRatePct, cunningham, getRateCap, getThresholds, getTierPolicy, mifflinStJeor, rollingMedianBf, tenHaafWeight } from "./safety-rails";
 export { classifySleepQuality } from "./sleep";
-export { AlertLevel, HooperAlert, HooperQuality, HooperScore, WeeklyStrain, computeHooperAlert, computeHooperScore, computeWeeklyStrain, phq2Score, scoffScore, sessionStrain } from "./subjective";
+export { AlertLevel, HooperAlert, HooperQuality, HooperScore, SCREENING_INTERVAL_DAYS, WeeklyStrain, computeHooperAlert, computeHooperScore, computeWeeklyStrain, phq2Score, scoffScore, screeningDue, sessionStrain } from "./subjective";
 export { TaperPhase, classifyTaperPhase, taperCarbGPerKg, taperProteinGPerKg } from "./taper";
 export { DayRecord as WrapupDayRecord, Grade, WeeklyWrapup, adherenceGrade, computeWeeklyWrapup, wrapupTakeaway } from "./weekly-wrapup";
 export { MonthSummary, YearDayRecord, YearReview, computeYearReview } from "./year-review";

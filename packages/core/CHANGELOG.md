@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0
+
+The drinks a hydration log offers and a day's effective water are in core, the caffeine allowance is judged on the day's caffeine, and core gives the body composition between two measurements and when to offer the screening.
+
+- `BEVERAGES` lists water, coffee and tea with their usual serving and their caffeine per mL (coffee 95 mg and tea 47 mg in 250 mL). Alcoholic drinks stay in `DRINK_DATABASE`. `beverageCaffeineMg` gives the caffeine of a drink of any volume.
+- `dayEffectiveHydration` adds a day's drinks (volume, ethanol, caffeine) and applies `effectiveHydration` once to the totals. The 500 mg caffeine allowance is a daily amount, so a caller that applied `effectiveHydration` to one cup at a time and added the results never reached it, however much coffee the day held.
+- The hydration functions have core tests of their own.
+- `bodyCompFromAnchor` gives the fat and fat-free mass at a weight, moved from a measured body fat along Forbes's partition in steps of at most 50 g. A single split at the measured fat mass is off by about 0.1 kg of fat for a 5 kg loss and 0.5 kg for a 10 kg loss, because the fat-free share grows as fat is lost. The result depends only on the measurement and the weight.
+- `screeningDue` says whether the PHQ-2 and SCOFF screening should be offered on a date, when it was never offered or at least `SCREENING_INTERVAL_DAYS` (30) have passed since it last was. An answer and a skip both count as offered.
+
 ## 0.9.0
 
 The deficit streak and the weight lost, which the milestones are judged on, are computed in core, so an app no longer copies them.
