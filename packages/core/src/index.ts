@@ -15,6 +15,7 @@ export { MACRO_COLORS, deficitColor, progressColor } from "./macro-colors";
 export { CARB_TARGETS_G_PER_KG, DEFAULT_SLOTS, MacroTargetOptions, MacroTargets as MacroTargetsGPerKg, SLOT_DISTRIBUTION, SlotBudget as SlotBudgetProportional, TdeeComponents, applyAlcoholOffset, computeMacroTargets as computeMacroTargetsGPerKg, computeRunCalories, computeSlotTargets, computeStepCalories, computeTdee, neatSteps, fatOxidationPauseHours as fatOxidationPauseHoursSimple, redistributeRemaining } from "./macro-engine";
 export { ALL_BANDS, Band, MacroContextResult, MacroTargets, MacroTargetsLegacyShape, carbGPerKg, carbTargetG, classifyBand, computeMacroTargets, computeMacroTargetsFromContext, computeTrainingLoad, fiberTargetG, proteinGPerKg } from "./macro-targets";
 export { MILESTONES, Milestone, Stats, evaluateMilestones } from "./milestones";
+export { ClosedDay, STREAK_SLACK_KCAL, WeightReading, computeStreak, largestWeightDropKg } from "./streak";
 export { MODE_COPY, ModeCopy, gateReasonCopy, transitionReasonCopy } from "./mode-copy";
 export { ALL_MODES, GateReason, Mode, ModeAvailability, ModeConfig, TransitionReason, TransitionResult, checkModeAvailability, checkTransition, getModeConfig } from "./mode-engine";
 export { PROTEIN_MPS_FLOOR_G, SlotBudget, SlotBudgets } from "./nutrition-types";

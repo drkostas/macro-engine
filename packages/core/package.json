@@ -1,6 +1,6 @@
 {
   "name": "macro-engine-core",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Nutrition engine core — TDEE, macro targets, safety rails, meal solver. Pure logic, zero runtime deps.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -76,6 +76,10 @@
     "./mode-calories": {
       "types": "./dist/mode-calories.d.ts",
       "default": "./dist/mode-calories.js"
+    },
+    "./streak": {
+      "types": "./dist/streak.d.ts",
+      "default": "./dist/streak.js"
     },
     "./mode-engine": {
       "types": "./dist/mode-engine.d.ts",
