@@ -155,6 +155,47 @@ export async function searchOpenFoodFacts(query: string, options: OpenFoodFactsO
   return out;
 }
 
+/**
+ * The digits of a scanned or typed barcode, or null when it cannot be one. Spaces and hyphens are
+ * dropped; what is left must be 7 to 14 digits (UPC-E up to GTIN-14). The leading zeros are left
+ * alone, because Open Food Facts adds them on its side and asks callers not to, and the check digit
+ * is not enforced, because some producers print codes that fail it.
+ */
+export function cleanBarcode(input: string): string | null {
+  const digits = input.replace(/[\s-]/g, "");
+  return /^\d{7,14}$/.test(digits) ? digits : null;
+}
+
+/**
+ * What a barcode lookup found. `found` carries the product as a proposal, `no_nutrition` a product
+ * whose label has no calories (so nothing to log from it), and `not_found` a code Open Food Facts
+ * does not have. A network failure or a server error is thrown, never reported as not found.
+ */
+export type BarcodeLookup =
+  | { status: "found"; code: string; proposal: Proposal }
+  | { status: "no_nutrition"; code: string; name: string | null; source_url: string }
+  | { status: "not_found"; code: string };
+
+/** One product from Open Food Facts by its barcode (`/api/v2/product/{code}.json`). */
+export async function lookupBarcode(input: string, options: Omit<OpenFoodFactsOptions, "limit"> = {}): Promise<BarcodeLookup> {
+  const code = cleanBarcode(input);
+  if (code === null) throw new RangeError(`not a barcode: ${JSON.stringify(input)}`);
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const r = await fetchImpl(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=code,product_name,brands,nutriments`, {
+    headers: { "User-Agent": options.userAgent ?? DEFAULT_UA },
+    signal: withTimeout(options.timeoutMs ?? 8000),
+  });
+  if (r.status === 404) return { status: "not_found", code };
+  if (!r.ok) throw new Error(`Open Food Facts HTTP ${r.status}`);
+  const d = (await r.json()) as { status?: number; product?: OffProduct };
+  if (d.status !== 1 || !d.product) return { status: "not_found", code };
+  const product: OffProduct = { ...d.product, code: d.product.code ?? code };
+  const proposal = proposalFromOff(product);
+  if (proposal) return { status: "found", code, proposal };
+  const name = (product.product_name ?? "").trim() || null;
+  return { status: "no_nutrition", code, name, source_url: `https://world.openfoodfacts.org/product/${product.code}` };
+}
+
 /* ── The client half: naming a candidate, one-tap defaults, and the order the picker shows the
  *    catalog in. Shared so soma's app and web (and any other consumer) judge a candidate and
  *    rank the list the same way (soma#932, macro-engine#251). ─────────────────────────────── */
