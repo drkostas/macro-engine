@@ -16,7 +16,8 @@ npm install macro-engine-core
 | Body composition | `body-comp`, `weigh-in` | Forbes energy density, water and glycogen overlays, and discarding a weigh-in that is a typo |
 | Meals | `portion-solver`, `portion-bands`, `meal-quantity`, `meal-fast-path`, `meal-plausibility`, `meal-slots` | Grams for a meal from stated amounts, portion words and counts, a check that guessed amounts stay within what a person eats, and which meal a piece of food belongs to |
 | Logging quality | `coverage`, `engagement`, `deficit-window`, `adherence`, `trend-ate` | Whether enough days are logged to trust an inference, deficit windows and weekly adherence |
-| Ingredients and drinks | `ingredient-research`, `drink-db`, `alcohol` | Ranking and estimating ingredients, a drink table, and the fat-oxidation pause after alcohol |
+| Ingredients and drinks | `ingredient-research`, `drink-db`, `alcohol` | Ranking and estimating ingredients, favourites, a drink table, and the fat-oxidation pause after alcohol |
+| Food entry | `recent-meals`, `meal-variations`, `undo`, `reminders`, `profile-settings`, `tour` | Recent meals per slot, side-by-side versions of a meal, taking an action back, reminder times and the notifications they make, the profile's settings with their ranges, and a guided tour that stays inside the window |
 | Phases | `mode-engine`, `refeed`, `taper`, `injured`, `progression`, `milestones` | Diet modes, refeeds, race tapers, injury nutrition and progress windows |
 
 Everything is exported from the package root. Each module is also available on its own path, for example `macro-engine-core/meal-slots`.

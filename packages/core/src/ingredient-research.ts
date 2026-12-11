@@ -313,6 +313,19 @@ export function recentlyUsed<T extends CatalogIngredient>(list: T[], limit = 8):
   return list.filter((i) => tier(i) === 0).sort(byRecency).slice(0, limit);
 }
 
+/** The ingredients marked as favourites, by name (for a "Favourites" group at the top of a picker). */
+export function favouriteIngredients<T extends CatalogIngredient>(list: T[]): T[] {
+  return list.filter((i) => i.is_favorite === true).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The list with one ingredient's favourite mark set, as a new list. The other rows are the same
+ * objects, so a picker can show the change at once and put the old list back if saving it fails.
+ */
+export function withFavourite<T extends CatalogIngredient>(list: T[], id: string, favourite: boolean): T[] {
+  return list.map((i) => (i.id === id && Boolean(i.is_favorite) !== favourite ? { ...i, is_favorite: favourite } : i));
+}
+
 const byRecency = (a: CatalogIngredient, b: CatalogIngredient): number =>
   (b.last_used ?? "").localeCompare(a.last_used ?? "") || (b.use_count ?? 0) - (a.use_count ?? 0) || a.name.localeCompare(b.name);
 
