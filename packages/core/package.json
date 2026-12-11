@@ -1,6 +1,6 @@
 {
   "name": "macro-engine-core",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Nutrition engine core — TDEE, macro targets, safety rails, meal solver. Pure logic, zero runtime deps.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
