@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- `guessCategory(name, macros?)` falls back to the macros per 100 g when the name matches nothing, through `autoCategorizeFood`, so a scanned product with an unhelpful name (a brand, a code) gets protein, carbs, fat, dairy, vegetable or fruit instead of the catch-all. The name still wins when it matches, and an unknown macro is never read as 0.
+- `categoryFromMacros(macros)` is that fallback on its own, in the picker's categories. It answers null when a macro is unknown or the macros point nowhere.
+- `quickAddDefaults` takes the proposal's macros as well and passes them on.
+
 ## 0.13.0
 
 - `mealLogCsv(rows)` writes the meal log as CSV for a person to keep or hand to a dietitian. One line per meal with its date, slot, source, calories, protein, carbs, fat, fiber, notes, weighing method, time logged and its ingredients as "name (grams g)". Cells are quoted only when they hold a comma, a quote or a line break, and lines end in CRLF. A date given as a JavaScript Date keeps its own calendar day instead of moving to the day before in UTC.

@@ -124,6 +124,18 @@ describe("slugify + guessCategory", () => {
     expect(guessCategory("Spanakopita")).toBe("snack"); expect(guessCategory("Eggplant, grilled")).toBe("vegetable"); expect(guessCategory("Pita bread")).toBe("carbs");
     expect(guessCategory("Extra virgin olive oil")).toBe("fat");
   });
+  it("falls back to the macros per 100 g when the name says nothing, and to snack after that", () => {
+    const whey = { calories_per_100g: 380, protein_per_100g: 78, carbs_per_100g: 8, fat_per_100g: 5, fiber_per_100g: 0 };
+    const crackers = { calories_per_100g: 430, protein_per_100g: 9, carbs_per_100g: 70, fat_per_100g: 12, fiber_per_100g: 3 };
+    // A name that matches nothing: the macros decide (autoCategorizeFood), here protein and carbs.
+    expect(guessCategory("Isolate XP-90", whey)).toBe("protein");
+    expect(guessCategory("Tuc original", crackers)).toBe("carbs");
+    // The name wins when it matches, whatever the macros say.
+    expect(guessCategory("Chocolate milk", whey)).toBe("dairy");
+    // Macros that point nowhere ("other"), or an unknown macro, leave the catch-all.
+    expect(guessCategory("Mystery bar", { ...crackers, carbs_per_100g: 30, protein_per_100g: 10, fat_per_100g: 10 })).toBe("snack");
+    expect(guessCategory("Isolate XP-90", { ...whey, protein_per_100g: null })).toBe("snack");
+  });
 });
 
 describe("quick add", () => {
@@ -136,6 +148,8 @@ describe("quick add", () => {
     expect(quickAddDefaults({ name: "Peppers, sweet, green, raw", brand: null })).toEqual({ id: "peppers_sweet_green_raw", name: "Peppers, sweet, green, raw", category: "vegetable", is_raw: false, unit: "g", grams_per_unit: null });
     expect(quickAddDefaults({ name: " Halloumi ", brand: "Aldi" })).toMatchObject({ id: "halloumi", name: "Halloumi (Aldi)", category: "dairy" });
     expect(quickAddDefaults({ name: "…" }).id).toBe("ingredient");
+    // With the macros known, a name that says nothing takes the category they suggest.
+    expect(quickAddDefaults({ name: "Isolate XP-90", brand: null, calories_per_100g: 380, protein_per_100g: 78, carbs_per_100g: 8, fat_per_100g: 5, fiber_per_100g: 0 }).category).toBe("protein");
   });
   it("an estimated ingredient is the one whose source is the model", () => {
     expect(isEstimated({ source: ESTIMATE_SOURCE })).toBe(true);
