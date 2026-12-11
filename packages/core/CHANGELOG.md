@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+The drinks a hydration log offers and a day's effective water are in core, and the caffeine allowance is judged on the day's caffeine.
+
+- `BEVERAGES` lists water, coffee and tea with their usual serving and their caffeine per mL (coffee 95 mg and tea 47 mg in 250 mL). Alcoholic drinks stay in `DRINK_DATABASE`. `beverageCaffeineMg` gives the caffeine of a drink of any volume.
+- `dayEffectiveHydration` adds a day's drinks (volume, ethanol, caffeine) and applies `effectiveHydration` once to the totals. The 500 mg caffeine allowance is a daily amount, so a caller that applied `effectiveHydration` to one cup at a time and added the results never reached it, however much coffee the day held.
+- The hydration functions have core tests of their own.
+
 ## 0.9.0
 
 The deficit streak and the weight lost, which the milestones are judged on, are computed in core, so an app no longer copies them.
