@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, waitForElementToBeRemoved } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { UndoToastProvider, useUndoToast } from "@/lib/use-undo-toast";
 
@@ -77,7 +77,7 @@ describe("useUndoToast", () => {
     );
     await user.click(screen.getByText("Trigger"));
     expect(screen.getByText("Auto dismiss")).toBeInTheDocument();
-    await act(() => new Promise((r) => setTimeout(r, 200)));
-    expect(screen.queryByText("Auto dismiss")).not.toBeInTheDocument();
+    // Wait for the toast to leave, which returns as soon as the 100 ms timer fires.
+    await waitForElementToBeRemoved(() => screen.queryByText("Auto dismiss"));
   });
 });
