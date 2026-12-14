@@ -1,4 +1,5 @@
 import { test, expect, request } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 // Favorites are a DB-backed toggle on the ingredients table. We pick a stable
 // seeded ingredient by its exact name + id, unstar it to establish a known
@@ -11,7 +12,6 @@ import { test, expect, request } from "@playwright/test";
 
 const FAV_INGREDIENT_NAME = "Chicken Breast (raw)";
 const FAV_INGREDIENT_ID = "chicken_breast_raw";
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 async function setFavorite(isFavorite: boolean) {
   const ctx = await request.newContext({ baseURL: BASE_URL });

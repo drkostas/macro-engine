@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 /**
  * M10-era settings page — the new "Injury & Race" section consolidates
  * Injury / Taper / Climate config in one place.
  */
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/settings Injury & Race section", () => {
   test.beforeEach(async ({ page, request }) => {

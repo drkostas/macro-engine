@@ -19,7 +19,6 @@ test.describe("Dashboard smoke", () => {
     await page.goto("/dashboard");
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => window.scrollTo(0, 600));
-    await page.waitForTimeout(300); // animation settle
     const floatingBar = page.locator("text=/P$/").locator("..").locator("..");
     await expect(floatingBar.first()).toBeVisible();
   });

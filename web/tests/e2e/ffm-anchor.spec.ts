@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 // Smoke test for /api/nutrition/ffm-anchor against the real test-seeded DB.
 // The CI seed ships a baseline NHANES anchor 30 days old; we layer a Navy tape
 // anchor on top and assert the most-recent-wins contract end-to-end.
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/api/nutrition/ffm-anchor", () => {
   test("GET returns the seeded baseline anchor with sigma 3.0", async ({ request: req }) => {

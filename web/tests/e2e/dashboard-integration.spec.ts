@@ -1,11 +1,11 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 /**
  * M10-era dashboard integration — StatusRow + expand flow + TrackingTabs.
  * Runs against the real dev server + seeded test DB.
  */
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 async function clearInjury(req: APIRequestContext) {
   // Mark any active injury as recovered so the DB starts clean.

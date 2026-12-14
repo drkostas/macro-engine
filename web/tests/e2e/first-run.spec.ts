@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL as BASE } from "./base-url";
 
-const BASE = process.env.BASE_URL ?? "http://localhost:3457";
 
 async function clearProfile() {
   const resp = await fetch(`${BASE}/api/test/clear-profile`, { method: "POST" });

@@ -1,4 +1,5 @@
 import { test, expect, request, type Locator, type Page } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 // Use an isolated sentinel test date — far from any real logged day.
 // Any meal on this date is, by construction, test fallout and safe to delete.
@@ -6,7 +7,6 @@ import { test, expect, request, type Locator, type Page } from "@playwright/test
 // meal can exist there.
 const TEST_DATE = "2020-02-20";
 const SENTINEL_SLOT = "lunch";
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 /**
  * Delete every meal on TEST_DATE. Uses Playwright's APIRequestContext so it

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/api/nutrition/year-review", () => {
   test("GET defaults to current year", async ({ request: req }) => {

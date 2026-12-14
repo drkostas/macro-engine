@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 // Smoke test for /api/nutrition/subjective against the real test-seeded DB.
 // The CI seed ships a baseline Hooper row at CURRENT_DATE - 1 day.
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/api/nutrition/subjective", () => {
   test("GET returns today/recent/alert shape", async ({ request: req }) => {
