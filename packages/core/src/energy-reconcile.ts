@@ -10,6 +10,8 @@
  *  It takes the place of A for that day and counts as known in the interval's balance, so the
  *  weight change is spread over the other unlogged days. Its source is "estimated": it is never an
  *  observed day, because nothing was logged. */
+import { personalKcalPerKg, type DayPoint } from "./body-comp";
+
 export const KCAL_PER_KG = 7700; // the constant body-comp already uses
 
 export interface DayIn {
@@ -46,7 +48,10 @@ export interface DayOut {
   intervalEnd: string | null;
 }
 
-export function reconcile(weighIns: { date: string; weightKg: number }[], days: DayIn[]): DayOut[] {
+/** `opts.kcalPerKg` is the energy in a kilogram of weight change, KCAL_PER_KG when left out. A person's
+ *  own number comes from energyDensity below. */
+export function reconcile(weighIns: { date: string; weightKg: number }[], days: DayIn[], opts: { kcalPerKg?: number } = {}): DayOut[] {
+  const kcalPerKg = opts.kcalPerKg ?? KCAL_PER_KG;
   const w = [...weighIns].filter((x) => x.weightKg > 0).sort((a, b) => a.date.localeCompare(b.date));
   const unknown = (d: DayIn): DayOut => ({
     date: d.date, ate: d.loggedKcal, burn: d.burn, deficit: d.loggedKcal - d.burn, source: "unknown", intervalStart: null, intervalEnd: null,
@@ -66,7 +71,7 @@ export function reconcile(weighIns: { date: string; weightKg: number }[], days: 
   for (let i = 0; i + 1 < w.length; i++) {
     const start = w[i].date, end = w[i + 1].date;
     const inRange = days.filter((d) => d.date >= start && d.date < end);
-    const implied = (w[i + 1].weightKg - w[i].weightKg) * KCAL_PER_KG;
+    const implied = (w[i + 1].weightKg - w[i].weightKg) * kcalPerKg;
     let known = 0, unknownShare = 0, partialFixed = 0;
     for (const d of inRange) {
       const e = estimated(d);
@@ -94,4 +99,72 @@ function fill(d: DayIn, A: number, start: string, end: string): DayOut {
   if (e !== null) return { date: d.date, ate: e, burn: d.burn, deficit: e - d.burn, source: "estimated", intervalStart: start, intervalEnd: end };
   const ate = d.loggedKcal + A * Math.max(0, 1 - d.loggedShare);
   return { date: d.date, ate, burn: d.burn, deficit: ate - d.burn, source: d.loggedShare > 0 ? "partial" : "extrapolated", intervalStart: start, intervalEnd: end };
+}
+
+/** Days in a row of logged food before a person's own number is measured. */
+export const OWN_DENSITY_MIN_DAYS = 28;
+/** The longest wait between two weigh-ins that still says what the weight was in between. */
+export const OWN_DENSITY_MAX_WEIGH_IN_GAP_DAYS = 7;
+
+export interface EnergyDensity {
+  kcalPerKg: number;
+  /** measured from the person's own days, or the usual figure (KCAL_PER_KG) */
+  source: "measured" | "standard";
+  /** the logged days it was measured on, null for the usual figure */
+  from: string | null;
+  to: string | null;
+  days: number;
+  /** logged days in a row up to the last day given, to show how far a measurement is */
+  loggedRun: number;
+}
+
+const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+
+/**
+ * The energy in a kilogram of this person's weight change, measured with personalKcalPerKg on the
+ * newest run of at least OWN_DENSITY_MIN_DAYS logged days in a row, and KCAL_PER_KG until there is one.
+ *
+ * Only observed days with food and a burn count. A filled day must never count, because its intake was
+ * itself solved from the scale with this number. The weight of a day without a weigh-in is read on the
+ * line between the two around it, when they are at most OWN_DENSITY_MAX_WEIGH_IN_GAP_DAYS apart. A run
+ * in which the weight did not move enough to measure falls back to the run before it.
+ *
+ * Pass finished days only: a day still being eaten has a deficit that is not real yet.
+ */
+export function energyDensity(weighIns: { date: string; weightKg: number }[], days: DayIn[]): EnergyDensity {
+  const w = weighIns.filter((x) => x.weightKg > 0).map((x) => ({ n: dayNumber(x.date), kg: x.weightKg })).sort((a, b) => a.n - b.n);
+  const weightOn = (n: number): number | null => {
+    const after = w.findIndex((x) => x.n >= n);
+    if (after === -1) return null;
+    if (w[after].n === n) return w[after].kg;
+    if (after === 0) return null;
+    const a = w[after - 1], b = w[after];
+    if (b.n - a.n > OWN_DENSITY_MAX_WEIGH_IN_GAP_DAYS) return null;
+    return a.kg + ((b.kg - a.kg) * (n - a.n)) / (b.n - a.n);
+  };
+
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  const logged = (d: DayIn) => d.observed && d.loggedKcal > 0 && d.burn > 0;
+  const runs: (DayPoint & { date: string })[][] = [];
+  let loggedRun = 0;
+  let previous: number | null = null;
+  for (const d of sorted) {
+    const n = dayNumber(d.date);
+    loggedRun = logged(d) ? (previous === n - 1 ? loggedRun : 0) + 1 : 0;
+    previous = n;
+    const weightKg = logged(d) ? weightOn(n) : null;
+    if (weightKg === null) continue;
+    const run = runs[runs.length - 1];
+    const point = { date: d.date, day: n, weightKg, intakeKcal: d.loggedKcal, tdeeKcal: d.burn };
+    if (run && run[run.length - 1].day === n - 1) run.push(point);
+    else runs.push([point]);
+  }
+
+  for (const run of runs.reverse()) {
+    const own = personalKcalPerKg(run, { minDays: OWN_DENSITY_MIN_DAYS });
+    if (own !== null) {
+      return { kcalPerKg: Math.round(own), source: "measured", from: run[0].date, to: run[run.length - 1].date, days: run.length, loggedRun };
+    }
+  }
+  return { kcalPerKg: KCAL_PER_KG, source: "standard", from: null, to: null, days: 0, loggedRun };
 }

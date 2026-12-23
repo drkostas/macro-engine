@@ -11,7 +11,7 @@ npm install macro-engine-core
 | Area | Modules | What they do |
 |---|---|---|
 | Energy and targets | `macro-engine`, `macro-targets`, `day-close`, `exercise-calories` | TDEE from BMR, steps, runs and gym work, macro targets per day, and the split of a day's calories across meals |
-| Adaptive TDEE | `adaptive`, `adaptive-input`, `energy-reconcile`, `observed-day` | The TDEE your weight change implies, diet-break advice, and intake on days you did not log, solved from the weight change between weigh-ins |
+| Adaptive TDEE | `adaptive`, `adaptive-input`, `energy-reconcile`, `observed-day` | The TDEE your weight change implies, diet-break advice, intake on days you did not log, solved from the weight change between weigh-ins, and the energy in a kilogram measured from your own logged days |
 | Safety | `safety-rails`, `deficit`, `meal-protein` | Protein and fat floors, rate caps, BMR, a deficit from a body-fat goal, and per-meal protein judged by body weight |
 | Body composition | `body-comp`, `weigh-in` | Forbes energy density, water and glycogen overlays, and discarding a weigh-in that is a typo |
 | Meals | `portion-solver`, `portion-bands`, `meal-quantity`, `meal-fast-path`, `meal-plausibility`, `meal-slots` | Grams for a meal from stated amounts, portion words and counts, a check that guessed amounts stay within what a person eats, and which meal a piece of food belongs to |
