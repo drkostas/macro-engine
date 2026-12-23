@@ -47,5 +47,8 @@
     "tsx": "^4.23.13",
     "typescript": "^5.8.0",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "css-select": "^7.0.0"
   }
 }

@@ -50,5 +50,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "css-select": "^7.0.0"
+  }
 }
