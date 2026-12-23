@@ -10,7 +10,7 @@
  *  It takes the place of A for that day and counts as known in the interval's balance, so the
  *  weight change is spread over the other unlogged days. Its source is "estimated": it is never an
  *  observed day, because nothing was logged. */
-import { personalKcalPerKg } from "./body-comp";
+import { personalKcalPerKg, type DayPoint } from "./body-comp";
 
 export const KCAL_PER_KG = 7700; // the constant body-comp already uses
 
@@ -145,8 +145,7 @@ export function energyDensity(weighIns: { date: string; weightKg: number }[], da
 
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
   const logged = (d: DayIn) => d.observed && d.loggedKcal > 0 && d.burn > 0;
-  type Point = { date: string; n: number; weightKg: number; intakeKcal: number; tdeeKcal: number };
-  const runs: Point[][] = [];
+  const runs: (DayPoint & { date: string })[][] = [];
   let loggedRun = 0;
   let previous: number | null = null;
   for (const d of sorted) {
@@ -156,8 +155,8 @@ export function energyDensity(weighIns: { date: string; weightKg: number }[], da
     const weightKg = logged(d) ? weightOn(n) : null;
     if (weightKg === null) continue;
     const run = runs[runs.length - 1];
-    const point = { date: d.date, n, weightKg, intakeKcal: d.loggedKcal, tdeeKcal: d.burn };
-    if (run && run[run.length - 1].n === n - 1) run.push(point);
+    const point = { date: d.date, day: n, weightKg, intakeKcal: d.loggedKcal, tdeeKcal: d.burn };
+    if (run && run[run.length - 1].day === n - 1) run.push(point);
     else runs.push([point]);
   }
 
