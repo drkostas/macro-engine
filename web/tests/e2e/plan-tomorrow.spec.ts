@@ -27,9 +27,10 @@ test.describe("Plan tomorrow", () => {
     const hasIng = await firstIng.isVisible().catch(() => false);
     if (!hasIng) { test.skip(true, "No test ingredients"); return; }
     await firstIng.click();
-    await page.waitForTimeout(200);
 
-    await breakfastCard.getByRole("button", { name: /Compose meal/ }).click();
+    const compose = breakfastCard.getByRole("button", { name: /Compose meal/ });
+    await expect(compose).toBeEnabled();
+    await compose.click();
     // Wait for the compose action to complete via API response
     await page.waitForResponse(
       (r) => r.url().includes("/api/nutrition/") && r.status() < 500,

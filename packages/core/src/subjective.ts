@@ -139,3 +139,34 @@ export function scoffScore(opts: {
   ].filter(Boolean).length;
   return { score, flagged: score >= SCOFF_FLAG_THRESHOLD };
 }
+
+// ============================================================================
+// M7.5 Screening cadence
+// ============================================================================
+
+/** How often the PHQ-2 and SCOFF screening is offered, in days. */
+export const SCREENING_INTERVAL_DAYS = 30;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isoDayNumber(date: string, name: string): number {
+  if (!ISO_DATE.test(date)) throw new RangeError(`${name} must be a date like 2026-12-11, got ${date}`);
+  const [y, m, d] = date.split("-").map(Number);
+  return Date.UTC(y, m - 1, d) / 86400000;
+}
+
+/**
+ * Whether the screening should be offered on `today`. It is due when it was never offered, or
+ * when it was last offered `everyDays` days ago or more. Offered counts an answer and a skip
+ * alike, so a person who skips it is asked again a month later, not the next morning.
+ */
+export function screeningDue(
+  lastOfferedOn: string | null,
+  today: string,
+  everyDays: number = SCREENING_INTERVAL_DAYS,
+): boolean {
+  if (!(everyDays >= 1)) throw new RangeError(`everyDays must be at least 1, got ${everyDays}`);
+  const now = isoDayNumber(today, "today");
+  if (lastOfferedOn === null) return true;
+  return now - isoDayNumber(lastOfferedOn, "lastOfferedOn") >= everyDays;
+}

@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 // Smoke test for /api/nutrition/hydration against the real test-seeded DB.
 // The seed ships one baseline 500ml water drink today.
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/api/nutrition/hydration", () => {
   test("GET returns targets + logs + totals", async ({ request: req }) => {

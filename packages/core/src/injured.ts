@@ -94,27 +94,27 @@ const INJURY_MODULES: Partial<Record<InjuryType, InjuryNutritionModule>> = {
   tendon: {
     label: "Tendon/ligament recovery",
     supplements: ["gelatin", "vitamin C"],
-    rationale: "Gelatin + vit C 30-60 min pre-rehab boosts collagen synthesis (Shaw 2017).",
+    rationale: "Gelatin with vitamin C, taken 30 to 60 minutes before rehab exercise, raises collagen synthesis (Shaw 2017).",
   },
   concussion: {
     label: "Concussion recovery",
     supplements: ["creatine"],
-    rationale: "Creatine monohydrate 5-20 g/day improves cognitive and functional outcomes post-TBI.",
+    rationale: "Creatine monohydrate, 5 to 20 g a day, improves thinking and function after a brain injury.",
   },
   acl: {
     label: "ACL / muscle recovery",
     supplements: ["omega-3"],
-    rationale: "EPA + DHA 3 g/day offsets disuse-driven muscle protein breakdown.",
+    rationale: "Fish oil giving 3 g of EPA and DHA a day slows the muscle breakdown that comes from not using the limb.",
   },
   bone: {
     label: "Bone recovery",
     supplements: ["calcium", "vitamin D"],
-    rationale: "Ca 1000-1500 mg + vit D 1000-2000 IU/day supports callus formation.",
+    rationale: "1000 to 1500 mg of calcium and 1000 to 2000 IU of vitamin D a day help the new bone form at the break.",
   },
   strain: {
     label: "Standard recovery",
     supplements: [],
-    rationale: "No specific supplement stack — prioritize protein tier + sleep + whole-food quality.",
+    rationale: "No supplement is needed. The protein for the injury type, enough sleep and whole foods do the work.",
   },
 };
 

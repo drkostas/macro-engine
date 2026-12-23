@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 // Smoke test for /api/nutrition/injury against the real test-seeded DB.
 // No baseline injury is seeded, so GET starts null until we POST.
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/api/nutrition/injury", () => {
   test("GET with no active injury returns { injury: null }", async ({ request: req }) => {

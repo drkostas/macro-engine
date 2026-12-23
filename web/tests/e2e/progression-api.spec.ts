@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/api/nutrition/progression", () => {
   test("GET defaults to 30-day window", async ({ request: req }) => {

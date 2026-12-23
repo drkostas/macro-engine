@@ -7,6 +7,8 @@
  * An unknown macro stays null, never 0.
  */
 
+import { autoCategorizeFood } from "./auto-categorize";
+
 /** The picker's categories; shrink priority for auto-rebalance (carb 1, fat 2, protein 3, vegetable 999). */
 export const CATEGORIES = ["carbs", "condiment", "dairy", "dessert", "drink", "fat", "fruit", "grain", "protein", "restaurant", "sauce", "snack", "supplement", "treat", "vegetable"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -155,6 +157,47 @@ export async function searchOpenFoodFacts(query: string, options: OpenFoodFactsO
   return out;
 }
 
+/**
+ * The digits of a scanned or typed barcode, or null when it cannot be one. Spaces and hyphens are
+ * dropped; what is left must be 7 to 14 digits (UPC-E up to GTIN-14). The leading zeros are left
+ * alone, because Open Food Facts adds them on its side and asks callers not to, and the check digit
+ * is not enforced, because some producers print codes that fail it.
+ */
+export function cleanBarcode(input: string): string | null {
+  const digits = input.replace(/[\s-]/g, "");
+  return /^\d{7,14}$/.test(digits) ? digits : null;
+}
+
+/**
+ * What a barcode lookup found. `found` carries the product as a proposal, `no_nutrition` a product
+ * whose label has no calories (so nothing to log from it), and `not_found` a code Open Food Facts
+ * does not have. A network failure or a server error is thrown, never reported as not found.
+ */
+export type BarcodeLookup =
+  | { status: "found"; code: string; proposal: Proposal }
+  | { status: "no_nutrition"; code: string; name: string | null; source_url: string }
+  | { status: "not_found"; code: string };
+
+/** One product from Open Food Facts by its barcode (`/api/v2/product/{code}.json`). */
+export async function lookupBarcode(input: string, options: Omit<OpenFoodFactsOptions, "limit"> = {}): Promise<BarcodeLookup> {
+  const code = cleanBarcode(input);
+  if (code === null) throw new RangeError(`not a barcode: ${JSON.stringify(input)}`);
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const r = await fetchImpl(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=code,product_name,brands,nutriments`, {
+    headers: { "User-Agent": options.userAgent ?? DEFAULT_UA },
+    signal: withTimeout(options.timeoutMs ?? 8000),
+  });
+  if (r.status === 404) return { status: "not_found", code };
+  if (!r.ok) throw new Error(`Open Food Facts HTTP ${r.status}`);
+  const d = (await r.json()) as { status?: number; product?: OffProduct };
+  if (d.status !== 1 || !d.product) return { status: "not_found", code };
+  const product: OffProduct = { ...d.product, code: d.product.code ?? code };
+  const proposal = proposalFromOff(product);
+  if (proposal) return { status: "found", code, proposal };
+  const name = (product.product_name ?? "").trim() || null;
+  return { status: "no_nutrition", code, name, source_url: `https://world.openfoodfacts.org/product/${product.code}` };
+}
+
 /* ── The client half: naming a candidate, one-tap defaults, and the order the picker shows the
  *    catalog in. Shared so soma's app and web (and any other consumer) judge a candidate and
  *    rank the list the same way (soma#932, macro-engine#251). ─────────────────────────────── */
@@ -189,9 +232,25 @@ export function slugify(name: string): string {
   return name.toLowerCase().normalize("NFKD").replace(/[^\x00-\x7f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
 }
 
-/** The picker category a food name suggests; "snack" when nothing matches. Dairy and protein are
- *  tested before vegetable so "cottage cheese with peppers" stays dairy. */
-export function guessCategory(name: string): Category {
+/** The category the macros per 100 g suggest, through `autoCategorizeFood`, in this module's
+ *  categories. Null when a macro is unknown (an unknown is not 0) or the macros point nowhere. */
+export function categoryFromMacros(m: Macros): Category | null {
+  const { calories_per_100g: calories, protein_per_100g: protein, carbs_per_100g: carbs, fat_per_100g: fat } = m;
+  if (calories == null || protein == null || carbs == null || fat == null) return null;
+  const c = autoCategorizeFood({ calories, protein, carbs, fat, fiber: m.fiber_per_100g ?? undefined });
+  // Every category autoCategorizeFood names is one of CATEGORIES except its catch-all, "other".
+  return c === "other" ? null : c;
+}
+
+/** The picker category a food name suggests. When the name matches nothing and the macros per
+ *  100 g are known, the category they suggest; "snack" after that. Dairy and protein are tested
+ *  before vegetable so "cottage cheese with peppers" stays dairy. */
+export function guessCategory(name: string, macros?: Macros): Category {
+  const byName = categoryFromName(name);
+  return byName ?? (macros ? categoryFromMacros(macros) : null) ?? "snack";
+}
+
+function categoryFromName(name: string): Category | null {
   const n = name.toLowerCase();
   if (/\b(?:kefir|yog|milk|cheese|skyr|quark|cottage|feta|halloumi)/.test(n)) return "dairy";
   if (/\b(?:chicken|beef|pork|turkey|fish|salmon|tuna|egg(?!plant)|tofu|whey|shrimp|lamb|sardine|cod\b)/.test(n)) return "protein";
@@ -202,7 +261,7 @@ export function guessCategory(name: string): Category {
   if (/\b(?:sauce|dressing|ketchup|mayo|mustard|tzatziki)/.test(n)) return "sauce";
   if (/\b(?:juice|coffee|tea\b|soda|cola|beer|wine|drink)/.test(n)) return "drink";
   if (/\b(?:chocolate|cake|cookie|biscuit|ice cream|pastry|baklava)/.test(n)) return "dessert";
-  return "snack";
+  return null;
 }
 
 /** True only when all five per-100 g macros are known: an unknown is not 0, and a one-tap confirm
@@ -221,13 +280,21 @@ export interface QuickAddDefaults {
 }
 
 /** The defaults a one-tap confirm sends: the source's name (brand in parentheses), an id from the
- *  name, a guessed category, weighed as eaten (is_raw false), in grams. Owner edits win over these
- *  in the edit form; the catalog can be corrected later. */
-export function quickAddDefaults(p: Pick<Proposal, "name" | "brand">): QuickAddDefaults {
+ *  name, a guessed category (from the name, else from the macros when given), weighed as eaten
+ *  (is_raw false), in grams. Owner edits win over these in the edit form; the catalog can be
+ *  corrected later. */
+export function quickAddDefaults(p: Pick<Proposal, "name" | "brand"> & Partial<Macros>): QuickAddDefaults {
   const base = p.name.trim();
   const name = (p.brand ? `${base} (${p.brand.trim()})` : base).slice(0, 120);
   const id = slugify(base) || "ingredient";
-  return { id, name, category: guessCategory(base), is_raw: false, unit: "g", grams_per_unit: null };
+  const macros: Macros = {
+    calories_per_100g: p.calories_per_100g ?? null,
+    protein_per_100g: p.protein_per_100g ?? null,
+    carbs_per_100g: p.carbs_per_100g ?? null,
+    fat_per_100g: p.fat_per_100g ?? null,
+    fiber_per_100g: p.fiber_per_100g ?? null,
+  };
+  return { id, name, category: guessCategory(base, macros), is_raw: false, unit: "g", grams_per_unit: null };
 }
 
 const matchPos = (name: string, q: string): number => {
@@ -244,6 +311,19 @@ const tier = (ing: CatalogIngredient): number => {
 /** The ingredients that have been used before, most recent first (for a "Recently used" group). */
 export function recentlyUsed<T extends CatalogIngredient>(list: T[], limit = 8): T[] {
   return list.filter((i) => tier(i) === 0).sort(byRecency).slice(0, limit);
+}
+
+/** The ingredients marked as favourites, by name (for a "Favourites" group at the top of a picker). */
+export function favouriteIngredients<T extends CatalogIngredient>(list: T[]): T[] {
+  return list.filter((i) => i.is_favorite === true).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The list with one ingredient's favourite mark set, as a new list. The other rows are the same
+ * objects, so a picker can show the change at once and put the old list back if saving it fails.
+ */
+export function withFavourite<T extends CatalogIngredient>(list: T[], id: string, favourite: boolean): T[] {
+  return list.map((i) => (i.id === id && Boolean(i.is_favorite) !== favourite ? { ...i, is_favorite: favourite } : i));
 }
 
 const byRecency = (a: CatalogIngredient, b: CatalogIngredient): number =>

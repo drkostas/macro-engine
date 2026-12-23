@@ -39,6 +39,58 @@ export function partitionWeightChange(
   return { dFfmKg, dFmKg, ffmFraction };
 }
 
+/** A measured body composition: a weigh-in and the body fat measured with it. */
+export interface BodyCompAnchor {
+  weightKg: number;
+  bodyFatPct: number;
+}
+
+export interface BodyCompEstimate {
+  weightKg: number;
+  fmKg: number;
+  ffmKg: number;
+  bodyFatPct: number;
+}
+
+const FORBES_STEP_KG = 0.05;
+
+/**
+ * Fat and fat-free mass at `weightKg`, moved from a measured anchor along Forbes's partition. The
+ * change of weight is split in steps of at most 50 g, each as partitionWeightChange gives for the
+ * fat mass at that point, so the fat-free share shrinks as fat is gained and grows as it is lost.
+ * The result depends only on the anchor and the weight, never on the weigh-ins between them, so
+ * readings that go up and down between two measurements do not drift it. Masses are rounded to
+ * 10 g and the body fat to 0.1 percent.
+ */
+export function bodyCompFromAnchor(
+  anchor: BodyCompAnchor,
+  weightKg: number,
+  opts: { recomp?: boolean } = {},
+): BodyCompEstimate {
+  if (!(anchor.weightKg > 0)) throw new RangeError(`anchor.weightKg must be positive, got ${anchor.weightKg}`);
+  if (!(anchor.bodyFatPct > 0 && anchor.bodyFatPct < 100)) {
+    throw new RangeError(`anchor.bodyFatPct must be between 0 and 100, got ${anchor.bodyFatPct}`);
+  }
+  if (!(weightKg > 0)) throw new RangeError(`weightKg must be positive, got ${weightKg}`);
+  const change = weightKg - anchor.weightKg;
+  const steps = Math.max(1, Math.ceil(Math.abs(change) / FORBES_STEP_KG));
+  const step = change / steps;
+  let fmKg = (anchor.weightKg * anchor.bodyFatPct) / 100;
+  for (let i = 0; i < steps; i++) {
+    // The midpoint's fat mass, so a step's split does not lag the fat it moves.
+    const half = partitionWeightChange(step / 2, fmKg, opts).dFmKg;
+    fmKg += partitionWeightChange(step, Math.max(0, fmKg + half), opts).dFmKg;
+    fmKg = Math.max(0, fmKg);
+  }
+  const ffmKg = weightKg - fmKg;
+  return {
+    weightKg,
+    fmKg: Math.round(fmKg * 100) / 100,
+    ffmKg: Math.round(ffmKg * 100) / 100,
+    bodyFatPct: Math.round((fmKg / weightKg) * 1000) / 10,
+  };
+}
+
 // ============================================================================
 // MEASUREMENT METHOD SIGMAS (M3.2) — V2 §8.2
 // ============================================================================

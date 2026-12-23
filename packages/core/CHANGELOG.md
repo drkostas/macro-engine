@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.15.0
+
+The general parts of food entry are in the core, so an app gets recent meals, favourites, meal variations, undo, reminders, profile settings and a guided tour without writing their rules again.
+
+- `recent-meals` is new. `recentMeals(rows, { today, slot })` and `recentMealsBySlot` rank the meals eaten in the last 14 days (`RECENT_MEAL_DAYS`) by how often and then how lately, at most 5 (`RECENT_MEAL_LIMIT`). A meal is the set of foods in it (`mealKey`), so the same plate with slightly different grams counts as one meal, and the latest time it was eaten is offered with its own items, macros and row id. The window ends on the day the caller passes, and a meal dated after it or marked planned is left out. A meal logged from a preset is known by its preset (`rowKey`), and a quick-add item by its name, since its id is made from the time.
+- `favouriteIngredients(list)` gives the favourite ingredients by name, and `withFavourite(list, id, on)` sets one mark in a new list so a picker can show it at once and put the old list back if saving fails.
+- `meal-variations` is new. A `VariationSet` holds side-by-side versions of one meal. `addVariation` copies the active one by default, `setActivePortions` edits only the active one, `removeVariation` never drops the last one and moves the active mark to a neighbour, and ids are never reused. `variationName` uses a typed name or the two foods with the most calories, `variationTotals` adds the portions, and `budgetDelta` says whether a variation is on its budget within 50 kcal (`VARIATION_TOLERANCE_KCAL`), over or under. At most four (`MAX_VARIATIONS`).
+- `undo` is new. An `UndoStack` keeps up to five actions (`UNDO_MAX`) that can be taken back for 8 seconds (`UNDO_WINDOW_MS`). `takeUndo` hands back the newest live one, or one by id, and never the same one twice. The time is always passed in.
+- `reminders` is new. `DEFAULT_REMINDERS` lists a weigh-in, the four meals and closing the day, all off. `mergeReminders` builds the full list from what was saved and ignores an unknown id or a bad time, `applyReminderChanges` checks a change before it is saved, and `upcomingReminders(reminders, now, { days, doneToday })` is the list of notifications a phone should schedule for the next days, without today's past ones or the ones already answered (a slot logged or skipped, a weigh-in, a closed day). Times are local wall-clock times and stay so across a clock change.
+- `profile-settings` is new. `PROFILE_SETTINGS` gives each editable profile value its label, unit, range and step, and `validateProfilePatch(patch, { allowed, today })` refuses a value outside its range rather than clamping it, refuses a goal date that is not after the person's day, and answers an error per field.
+- `tour` is new. `tourBoxPosition` places a guided tour's box next to its target, flips it to the other side when it does not fit, and keeps it inside the window so its buttons can always be reached. `tourMove` moves between steps.
+
+## 0.14.0
+
+- `guessCategory(name, macros?)` falls back to the macros per 100 g when the name matches nothing, through `autoCategorizeFood`, so a scanned product with an unhelpful name (a brand, a code) gets protein, carbs, fat, dairy, vegetable or fruit instead of the catch-all. The name still wins when it matches, and an unknown macro is never read as 0.
+- `categoryFromMacros(macros)` is that fallback on its own, in the picker's categories. It answers null when a macro is unknown or the macros point nowhere.
+- `quickAddDefaults` takes the proposal's macros as well and passes them on.
+
+## 0.13.0
+
+- `mealLogCsv(rows)` writes the meal log as CSV for a person to keep or hand to a dietitian. One line per meal with its date, slot, source, calories, protein, carbs, fat, fiber, notes, weighing method, time logged and its ingredients as "name (grams g)". Cells are quoted only when they hold a comma, a quote or a line break, and lines end in CRLF. A date given as a JavaScript Date keeps its own calendar day instead of moving to the day before in UTC.
+- `csvCell` and `ingredientsText` are the two pieces it is built from.
+
+## 0.12.0
+
+A day nobody logged can carry the person's own estimate of what they ate.
+
+- `DayIn.estimatedKcal` is that estimate. `reconcile` uses it as the day's intake in place of the spread rate, counts it as known in the interval's balance (so the weight change is spread over the other unlogged days), and marks the day `estimated`. An observed day ignores it, and with fewer than two weigh-ins an estimated day keeps its estimate where a spread day is unknown.
+- `isEstimate(source)` says whether a day's intake is an estimate (`estimated`, `partial` or `extrapolated`) rather than what was logged, so a caller marks estimated days without listing the sources itself.
+
+## 0.11.0
+
+A product can be looked up by its barcode.
+
+- `lookupBarcode(code)` reads one product from Open Food Facts (`/api/v2/product/{code}.json`) and returns it as the same `Proposal` the name search gives. A code Open Food Facts does not have is `not_found`, a product whose label has no calories is `no_nutrition`, and a network failure or a server error is thrown rather than reported as not found.
+- `cleanBarcode(input)` keeps the digits of a scanned or typed code (7 to 14 of them) and drops spaces and hyphens. Leading zeros are left alone, because Open Food Facts adds them itself, and the check digit is not enforced, because some printed codes fail it.
+
+## 0.10.1
+
+- The explanation each injury module gives (`getInjuryModule(type).rationale`) is a plain sentence. It was written in shorthand ("Gelatin + vit C 30-60 min pre-rehab", "post-TBI"), which an app showing it passed on to the person reading it. Every supplement, dose, timing and citation is kept, and the labels and supplement lists are unchanged.
+
+## 0.10.0
+
+The drinks a hydration log offers and a day's effective water are in core, the caffeine allowance is judged on the day's caffeine, and core gives the body composition between two measurements and when to offer the screening.
+
+- `BEVERAGES` lists water, coffee and tea with their usual serving and their caffeine per mL (coffee 95 mg and tea 47 mg in 250 mL). Alcoholic drinks stay in `DRINK_DATABASE`. `beverageCaffeineMg` gives the caffeine of a drink of any volume.
+- `dayEffectiveHydration` adds a day's drinks (volume, ethanol, caffeine) and applies `effectiveHydration` once to the totals. The 500 mg caffeine allowance is a daily amount, so a caller that applied `effectiveHydration` to one cup at a time and added the results never reached it, however much coffee the day held.
+- The hydration functions have core tests of their own.
+- `bodyCompFromAnchor` gives the fat and fat-free mass at a weight, moved from a measured body fat along Forbes's partition in steps of at most 50 g. A single split at the measured fat mass is off by about 0.1 kg of fat for a 5 kg loss and 0.5 kg for a 10 kg loss, because the fat-free share grows as fat is lost. The result depends only on the measurement and the weight.
+- `screeningDue` says whether the PHQ-2 and SCOFF screening should be offered on a date, when it was never offered or at least `SCREENING_INTERVAL_DAYS` (30) have passed since it last was. An answer and a skip both count as offered.
+
+## 0.9.0
+
+The deficit streak and the weight lost, which the milestones are judged on, are computed in core, so an app no longer copies them.
+
+- `streak` is new. `computeStreak` gives the current and the longest run of consecutive days that met their deficit, less 100 kcal (`STREAK_SLACK_KCAL`), from closed days passed newest first. A day the caller leaves out is a calendar gap and ends a run, so a caller that trusts only some days (closed by a person, or with every meal logged) passes only those. It is the function the web app's streak route used, unchanged.
+- `largestWeightDropKg` gives the most weight lost, the largest drop from a reading to any later one, rounded to 0.1 kg. The highest reading minus the lowest one, in any order, would report a gain from 70 kg to 75 kg as 5 kg lost.
+
+## 0.8.0
+
+Each diet mode now gives a day's calorie target, from one number per mode that the user may choose within the range the mode's own description states.
+
+- `mode-calories` is new. `MODE_CALORIE_RULES` names each mode's number, its unit, its range and its default. These are a standard cut's daily deficit (0 to `MAX_DEFICIT`, default 500), an aggressive cut's (700 to 1200, default 800), a reverse diet's weekly step back (50 to 150 kcal a week, default 100), maintenance's and injured's offset from the TDEE (minus 5 to plus 5 percent, default 0) and a lean bulk's daily surplus (250 to 350, default 300).
+- `validateModeSetting` says whether a number is allowed and, if not, why. `modeSetting` gives the number in force, the user's when allowed and the default otherwise.
+- `plannedDeficitForMode` gives the day's planned deficit, negative for a surplus. A reverse diet starts from the deficit it began with and gives back one step in each week it has started, plans no surplus on the way down, and plans no deficit from its 42-day limit or when its start is unknown.
+- `applyModeFloor` applies the energy floor for any mode. Aggressive uses the aggressive floor, injured the stricter injured floor (`injuredEaHardFloor`), and every other mode the standard one.
+
 ## 0.7.0
 
 Weight trends are fitted over the dates of the weigh-ins, and the day-end target counts walking steps like the in-day target. The signatures of `detectPlateau`, `computeWeeklyRatePct` and `checkRateCap` change, so callers pass dated weigh-ins.

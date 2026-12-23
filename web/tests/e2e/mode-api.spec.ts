@@ -1,9 +1,9 @@
 import { test, expect, request } from "@playwright/test";
+import { BASE_URL } from "./base-url";
 
 // Smoke test for /api/nutrition/mode against the real (test-seeded) database.
 // The CI seed puts the profile in `standard` mode at BF 15% (tier T3).
 
-const BASE_URL = process.env.BASE_URL ?? "http://localhost:3457";
 
 test.describe("/api/nutrition/mode", () => {
   test.beforeEach(async () => {

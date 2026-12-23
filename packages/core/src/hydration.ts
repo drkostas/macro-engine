@@ -84,3 +84,71 @@ export function effectiveHydration(
   }
   return Math.max(0, Math.round(effective));
 }
+
+// ============================================================================
+// M8.5 Beverages and a day's effective hydration
+// ============================================================================
+
+export type BeverageKind = "water" | "coffee" | "tea";
+
+export interface Beverage {
+  label: string;
+  /** The usual serving, in mL. */
+  defaultMl: number;
+  /** Caffeine per mL of the drink. */
+  caffeineMgPerMl: number;
+}
+
+/**
+ * The non-alcoholic drinks a hydration log offers. Coffee holds about 95 mg of caffeine and tea
+ * about 47 mg in a 250 mL cup. Alcoholic drinks are in DRINK_DATABASE (drink-db), which also
+ * carries their calories.
+ */
+export const BEVERAGES: Readonly<Record<BeverageKind, Beverage>> = {
+  water: { label: "Water", defaultMl: 500, caffeineMgPerMl: 0 },
+  coffee: { label: "Coffee", defaultMl: 250, caffeineMgPerMl: 95 / 250 },
+  tea: { label: "Tea", defaultMl: 250, caffeineMgPerMl: 47 / 250 },
+};
+
+/** The caffeine in `volumeMl` of a beverage, rounded to a whole mg. */
+export function beverageCaffeineMg(kind: BeverageKind, volumeMl: number): number {
+  if (!(volumeMl >= 0)) throw new RangeError(`volumeMl must be non-negative, got ${volumeMl}`);
+  return Math.round(BEVERAGES[kind].caffeineMgPerMl * volumeMl);
+}
+
+export interface DrinkVolume {
+  volumeMl: number;
+  ethanolG?: number;
+  caffeineMg?: number;
+}
+
+export interface DayHydration {
+  volumeMl: number;
+  ethanolG: number;
+  caffeineMg: number;
+  /** effectiveHydration applied once to the day's totals. */
+  effectiveMl: number;
+}
+
+/**
+ * A day's drinks added up, with effectiveHydration applied once to the totals. The caffeine
+ * allowance is a daily amount (500 mg a day has no net diuretic effect), so it is judged on the
+ * day's caffeine, never on one cup at a time, which would never reach it.
+ */
+export function dayEffectiveHydration(drinks: readonly DrinkVolume[]): DayHydration {
+  let volumeMl = 0;
+  let ethanolG = 0;
+  let caffeineMg = 0;
+  for (const d of drinks) {
+    if (!(d.volumeMl >= 0)) throw new RangeError(`volumeMl must be non-negative, got ${d.volumeMl}`);
+    volumeMl += d.volumeMl;
+    ethanolG += Math.max(0, d.ethanolG ?? 0);
+    caffeineMg += Math.max(0, d.caffeineMg ?? 0);
+  }
+  return {
+    volumeMl: Math.round(volumeMl),
+    ethanolG: Math.round(ethanolG * 10) / 10,
+    caffeineMg: Math.round(caffeineMg),
+    effectiveMl: effectiveHydration(volumeMl, { ethanolG, caffeineMg }),
+  };
+}
