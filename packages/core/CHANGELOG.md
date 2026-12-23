@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+The energy in a kilogram of weight change can be the person's own.
+
+- `energyDensity(weighIns, days)` measures it with `personalKcalPerKg` on the newest run of at least 28 logged days in a row (`OWN_DENSITY_MIN_DAYS`), and answers the usual 7,700 (`KCAL_PER_KG`) until there is one. It says which of the two it is, the days it was measured on, and how many logged days in a row there are so far. A day filled from the scale never counts, because its intake was solved with this same number. A day without a weigh-in takes its weight from the line between two weigh-ins at most 7 days apart.
+- `reconcile` takes `{ kcalPerKg }` as a third argument and `computeDeficitFromGoal` takes `kcalPerKg`. Both keep 7,700 when it is left out.
+
 ## 0.15.0
 
 The general parts of food entry are in the core, so an app gets recent meals, favourites, meal variations, undo, reminders, profile settings and a guided tour without writing their rules again.

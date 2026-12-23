@@ -50,8 +50,10 @@ export function computeDeficitFromGoal(opts: {
   targetBfPct: number;
   targetDate: string; // ISO YYYY-MM-DD
   today: string; // ISO YYYY-MM-DD
+  /** The energy in a kilogram of weight change, KCAL_PER_KG_FAT when left out. */
+  kcalPerKg?: number;
 }): DeficitFromGoal {
-  const { weightKg, currentBfPct, targetBfPct, targetDate, today } = opts;
+  const { weightKg, currentBfPct, targetBfPct, targetDate, today, kcalPerKg = KCAL_PER_KG_FAT } = opts;
 
   // Fat-free mass stays constant; only fat mass changes.
   const ffmKg = weightKg * (1 - currentBfPct / 100);
@@ -65,7 +67,7 @@ export function computeDeficitFromGoal(opts: {
   const availableDays = Math.max(daysBetween(today, targetDate), 1);
   const availableWeeks = availableDays / 7;
 
-  const rawDeficit = (fatToLose * KCAL_PER_KG_FAT) / availableDays;
+  const rawDeficit = (fatToLose * kcalPerKg) / availableDays;
   const weeklyRatePct = (fatToLose / availableWeeks) / weightKg * 100;
 
   let safety: Safety;
