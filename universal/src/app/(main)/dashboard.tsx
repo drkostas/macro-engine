@@ -5,8 +5,8 @@ import {
   Button, Pill, PillGroup, Stepper, Modal, Sparkline,
 } from "soma-style";
 import { usePlan, useWrapup, closeDay, useWeeklySummary, usePullRefresh, type MacroSet } from "../../lib/api";
-
-const DATE = "2026-07-16";
+import { ServerError } from "../../components/server-error";
+import { dayTitle, today } from "../../lib/day";
 
 const GRADE_TONE: Record<string, "success" | "teal" | "warm" | "danger"> = {
   A: "success", B: "teal", C: "warm", D: "danger", F: "danger",
@@ -20,9 +20,14 @@ const MACRO_KEYS = [
   { key: "fiber", label: "Fiber", color: "#82d0c8" },
 ] as const;
 
+// The words of the badges on the web page (band-pill.tsx and mode-copy.ts).
+const BANDS: Record<string, string> = { rest: "Rest", light: "Light", moderate: "Moderate", hard: "Hard", very_hard: "Very hard" };
+const MODES: Record<string, string> = { standard: "Standard cut", aggressive: "Aggressive cut", reverse: "Reverse diet", maintenance: "Maintenance", bulk: "Lean bulk", injured: "Injured" };
+
 export default function DashboardScreen() {
-  const { data, loading, error, refetch } = usePlan(DATE);
-  const { data: wrap, refetch: refetchWrap } = useWrapup(DATE);
+  const date = today();
+  const { data, loading, error, refetch } = usePlan(date);
+  const { data: wrap, refetch: refetchWrap } = useWrapup(date);
   const { data: weekly, refetch: refetchWeekly } = useWeeklySummary(12);
   const { refreshing, onRefresh } = usePullRefresh(refetch, refetchWrap, refetchWeekly);
   const [tab, setTab] = useState<"Week" | "Progress" | "Year">("Week");
@@ -35,7 +40,7 @@ export default function DashboardScreen() {
 
   async function onCloseDay() {
     setClosing(true);
-    const status = await closeDay(DATE);
+    const status = await closeDay(data?.date ?? date);
     setClosing(false);
     setCloseStatus(status);
     if (status) {
@@ -45,6 +50,8 @@ export default function DashboardScreen() {
     }
   }
 
+  const lastWeek = weekly[weekly.length - 1];
+  const context = data?.context;
   const targets = data?.targets;
   const eaten = data?.eaten;
   const remaining = data?.remaining;
@@ -59,14 +66,12 @@ export default function DashboardScreen() {
     >
       <View className="w-full max-w-2xl gap-4">
         <View className="flex-row items-center gap-2">
-          <Text variant="title">Thursday, Jul 16</Text>
-          {targets?.band ? <Badge label={targets.band} tone="neutral" /> : null}
-          {targets?.tier ? <Badge label={`${targets.tier} · Standard Cut`} tone="teal" /> : null}
+          <Text variant="title">{dayTitle(data?.date ?? date)}</Text>
+          {context ? <Badge label={BANDS[context.band] ?? context.band} tone="neutral" /> : null}
+          {context ? <Badge label={`${context.tier} · ${MODES[context.mode] ?? context.mode}`} tone="teal" /> : null}
         </View>
 
-        {error ? (
-          <Card><Text variant="body" className="text-danger">API: {error} — is macro-engine running on :3457?</Text></Card>
-        ) : null}
+        <ServerError error={error} />
 
         {/* Hero */}
         <Card variant="glow" className="gap-4">
@@ -143,7 +148,16 @@ export default function DashboardScreen() {
         {/* Weekly deficit */}
         <Card className="gap-3">
           <Text variant="eyebrow">Weekly deficit</Text>
-          <ProgressBar pct={0.72} color="#6ad4a0" />
+          {lastWeek && lastWeek.daysClosed > 0 && lastWeek.avgGoalDeficit > 0 ? (
+            <>
+              <ProgressBar pct={Math.max(0, Math.min(lastWeek.avgActualDeficit / lastWeek.avgGoalDeficit, 1))} color="#6ad4a0" />
+              <Text variant="caption" className="tabular-nums text-text-secondary">
+                {lastWeek.avgActualDeficit} of {lastWeek.avgGoalDeficit} kcal a day
+              </Text>
+            </>
+          ) : (
+            <Text variant="caption" className="text-text-secondary">No closed day this week yet.</Text>
+          )}
           <Button label="Plan a refeed" variant="primary" onPress={() => setRefeed(true)} />
         </Card>
 

@@ -8,7 +8,8 @@ import type { FoodResult, OnboardProfile, Plan, WeekSummary, WeightPoint, Wrapup
 const plan: Plan = {
   date: "2026-07-16",
   weightKg: 78,
-  targets: { calories: 2140, protein: 165, carbs: 214, fat: 68, fiber: 32, band: "Active", tier: "Tier 2" },
+  targets: { calories: 2140, protein: 165, carbs: 214, fat: 68, fiber: 32 },
+  context: { band: "moderate", tier: "T2", mode: "standard" },
   eaten: { calories: 1284, protein: 107, carbs: 118, fat: 41, fiber: 16 },
   remaining: { calories: 856, protein: 58, carbs: 96, fat: 27, fiber: 16 },
   tdee: { bmr: 1720, deficit: 450, total: 2590, targetCalories: 2140 },
@@ -31,7 +32,7 @@ const wrapup: Wrapup = {
   avgProteinGPerKg: 2.03,
   trainingDays: 4,
   weightDeltaKg: -0.4,
-  grade: "B",
+  grade: "A",
 };
 
 // Newest first, as the server sends them.
@@ -40,6 +41,9 @@ const weeks: WeekSummary[] = [2087, 2164, 2120, 2241, 2098, 2310, 2275, 2190].ma
   avgCalories,
   avgTarget: 2140,
   adherencePct: 91 - i,
+  daysClosed: i ? 7 : 6,
+  avgActualDeficit: 396 - i * 9,
+  avgGoalDeficit: 450,
   avgWeight: 78 + i / 5,
 }));
 
