@@ -2,11 +2,13 @@
 
 # MacroEngine
 
+[![part of soma](https://img.shields.io/badge/part%20of-soma-77c8d1)](https://github.com/drkostas/soma)
+
 MacroEngine is a self-hosted nutrition tracker for people who take their macros
 seriously. Log meals, track weight, set deficit targets, compose meal variations.
 Single-user by design -- one instance per person.
 
-Extracted from the [soma training stack](https://github.com/drkostas/soma).
+MacroEngine is part of [soma](https://github.com/drkostas/soma), a self-hosted dashboard for Garmin, Hevy and Strava data.
 
 > Screenshot coming soon.
 
@@ -181,6 +183,12 @@ a custom domain, see the
 
 See [docs/self-host.md](docs/self-host.md) for detailed troubleshooting,
 backup/restore procedures, and upgrade instructions.
+
+## Related projects
+
+- [soma](https://github.com/drkostas/soma) is a self-hosted dashboard for Garmin, Hevy and Strava data.
+- [hevy2garmin](https://github.com/drkostas/hevy2garmin) syncs Hevy gym workouts to Garmin Connect.
+- [garmin-auth](https://github.com/drkostas/garmin-auth) signs in to Garmin Connect and keeps the tokens fresh.
 
 ---
 
