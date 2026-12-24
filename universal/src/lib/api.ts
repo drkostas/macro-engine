@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** macro-engine API base. Override with EXPO_PUBLIC_API_URL for device/prod. */
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3457";
+/** The macro-engine server the app reads. EXPO_PUBLIC_API_URL names it for a phone. */
+export const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3457";
 
 /** Personal API token for prod (the deployed API gates /api/* behind a session;
     the token bypasses that for this native client). Empty in local dev. */
@@ -23,7 +23,8 @@ export interface SlotBudget extends MacroSet {
 export interface Plan {
   date: string;
   weightKg: number;
-  targets: MacroSet & { band?: string; tier?: string };
+  targets: MacroSet;
+  context: { band: string; tier: string; mode: string };
   eaten: MacroSet;
   remaining: MacroSet;
   tdee: { bmr: number; deficit: number; total: number; targetCalories: number };
@@ -51,6 +52,7 @@ export interface FoodResult {
 /** Debounced food search against the macro-engine API. */
 export function useFoodSearch(query: string) {
   const [results, setResults] = useState<FoodResult[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   // Loading is derived from the request key (the query plus the reload counter) and the last
   // settled key, so the effect only ever completes a request; no setState at its start.
@@ -64,9 +66,9 @@ export function useFoodSearch(query: string) {
     let alive = true;
     const t = setTimeout(() => {
       fetch(`${API_BASE}/api/food/search?q=${encodeURIComponent(q)}`, { headers: AUTH_HEADERS })
-        .then((r) => r.json())
-        .then((d) => alive && setResults(d.results ?? []))
-        .catch(() => alive && setResults([]))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((d) => alive && (setResults(d.results ?? []), setError(null)))
+        .catch((e) => alive && (setResults([]), setError(String(e.message ?? e))))
         .finally(() => alive && setSettled(key));
     }, 250);
     return () => {
@@ -74,7 +76,7 @@ export function useFoodSearch(query: string) {
       clearTimeout(t);
     };
   }, [active, key, q]);
-  return { results: active ? results : [], loading, refetch: () => setReload((n) => n + 1) };
+  return { results: active ? results : [], error: active ? error : null, loading, refetch: () => setReload((n) => n + 1) };
 }
 
 export interface OnboardProfile {
@@ -246,6 +248,10 @@ export interface WeekSummary {
   avgCalories: number;
   avgTarget: number;
   adherencePct: number;
+  daysClosed: number;
+  /** kcal a day, over the closed days of the week. */
+  avgActualDeficit: number;
+  avgGoalDeficit: number;
   avgWeight: number | null;
 }
 

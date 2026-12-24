@@ -2,8 +2,9 @@ import { useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { Text, SegmentedControl, Input, Card, MacroBar, Pill, PillGroup, Button, Badge } from "soma-style";
 import { useFoodSearch, logMeal, usePullRefresh, type FoodResult } from "../../lib/api";
+import { ServerError } from "../../components/server-error";
+import { today } from "../../lib/day";
 
-const DATE = "2026-07-16";
 const SLOTS = ["breakfast", "lunch", "dinner", "pre_sleep"];
 
 export default function FoodsScreen() {
@@ -11,11 +12,11 @@ export default function FoodsScreen() {
   const [q, setQ] = useState("");
   const [slot, setSlot] = useState("lunch");
   const [logged, setLogged] = useState<Record<number, boolean>>({});
-  const { results, loading, refetch } = useFoodSearch(q);
+  const { results, error, loading, refetch } = useFoodSearch(q);
   const { refreshing, onRefresh } = usePullRefresh(refetch);
 
   async function onLog(f: FoodResult) {
-    const ok = await logMeal(DATE, slot, f);
+    const ok = await logMeal(today(), slot, f);
     if (ok) setLogged((s) => ({ ...s, [f.id]: true }));
   }
 
@@ -76,7 +77,8 @@ export default function FoodsScreen() {
                 )}
               </Card>
             ))}
-            {q.trim().length >= 2 && !loading && results.length === 0 ? (
+            <ServerError error={error} />
+            {q.trim().length >= 2 && !loading && !error && results.length === 0 ? (
               <Text variant="caption" className="text-text-muted">No matches.</Text>
             ) : null}
           </View>
