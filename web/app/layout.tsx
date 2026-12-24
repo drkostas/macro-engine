@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { NavBar } from "@/components/nav-bar";
+import { SiteFooter } from "@/components/site-footer";
 import { UndoToastProvider } from "@/lib/use-undo-toast";
 import { clientErrorScript } from "@/lib/visit-counter";
 import "./globals.css";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NavBar />
           <div className="pb-16 md:pb-0">
             {children}
+            <SiteFooter />
           </div>
         </UndoToastProvider>
         <script
