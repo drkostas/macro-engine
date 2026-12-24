@@ -82,7 +82,10 @@ export const screens = [
   { name: "2-foods", tab: "Foods", shows: ["Food Library"] },
   { name: "3-foods-found", type: "chicken", shows: ["Chicken breast, cooked"] },
   { name: "4-settings", tab: "Settings", shows: ["78.0 kg", "450"], pages: 2 },
-  { name: "5-onboard", link: "onboard", shows: ["Set Up Your Profile"], pages: 2 },
+  // What Back shows is written down and not asked for, so a run can tell what an upgrade changed.
+  { name: "5-back-from-settings", back: true, shows: [] },
+  { name: "6-onboard", link: "onboard", shows: ["Set Up Your Profile"], pages: 2 },
+  { name: "7-back-from-onboard", back: true, shows: [] },
 ];
 
-export const failing = { name: "6-error", shows: ["HTTP 500"] };
+export const failing = { name: "8-error", shows: ["HTTP 500"] };
