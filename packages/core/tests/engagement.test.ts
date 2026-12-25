@@ -33,7 +33,7 @@ describe("nutritionEngagement (week ending today)", () => {
   const cases: [string, NutritionDayInput[], string, number][] = [
     ["no rows at all is absent", [], "absent", 0],
     [
-      "the user's actual recent state: a few open rows, nothing logged → absent",
+      "a few open rows, nothing logged → absent",
       [nd("2026-09-04", { status: "active", coverage: 0 }), nd("2026-09-05", { status: "active", coverage: 0 }), nd("2026-09-06", { status: "active", coverage: 0 })],
       "absent",
       0,

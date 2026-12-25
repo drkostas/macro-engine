@@ -136,9 +136,8 @@ describe("resolveQuantities", () => {
 
 describe("a count for a food with no unit weight", () => {
   /**
-   * The real case, from 2026-09-20. `countToGrams` is `count * (grams_per_unit || 100)`, so the
-   * loukoumades row the agent had just created turned 8 into 800 g and 3,040 kcal, which is more
-   * than the owner's largest recorded DAY. Every food the agent invents has no unit weight, so
+   * `countToGrams` is `count * (grams_per_unit || 100)`, so a food that was created a moment ago
+   * turned 8 pieces into 800 g and 3,040 kcal, which is more than most people eat in a DAY. Every food the agent invents has no unit weight, so
    * this is the common path, not an edge case.
    */
   const loukoumades: Ingredient = {
@@ -181,14 +180,14 @@ describe("a count for a food with no unit weight", () => {
   });
 });
 
-describe("an unstated amount is capped at his own large portion", () => {
+describe("an unstated amount is capped at the person's own large portion", () => {
   const nuts: Ingredient = {
     id: "mixed_nuts", name: "mixed nuts", category: "fat",
     calories_per_100g: 637, protein_per_100g: 20, carbs_per_100g: 11, fat_per_100g: 57, fiber_per_100g: 7,
     is_raw: false, unit: "g", grams_per_unit: null,
   } as unknown as Ingredient;
 
-  it("never fits more of a food than he has ever eaten of it", () => {
+  it("never fits more of a food than this person has ever eaten of it", () => {
     const bands = new Map([["mixed_nuts", { small: 10, usual: 20, large: 30, n: 12 }]]);
     const r = resolveQuantities({
       items: [{ query: "some nuts", ingredient_id: "mixed_nuts", quantity: { kind: "unknown" },
@@ -201,7 +200,7 @@ describe("an unstated amount is capped at his own large portion", () => {
     expect(r.items[0].grams).toBeLessThanOrEqual(30);
   });
 
-  it("falls back to the category band when he has no history for that food", () => {
+  it("falls back to the category band when there is no history for that food", () => {
     const r = resolveQuantities({
       items: [{ query: "some nuts", ingredient_id: "mixed_nuts", quantity: { kind: "unknown" },
                 note: null, source: "off", confidence: 0.45 }],

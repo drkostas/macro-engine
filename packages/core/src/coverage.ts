@@ -8,9 +8,8 @@
  * ABSENT: not zero, unknown. Treating absent as zero is how a breakfast-only
  * day turns into a fake 600-kcal "intake" and poisons the adaptive TDEE.
  *
- * The floor is calibrated from the user's own history, not guessed: during the
- * Mar–Apr 2026 active period, 33 of 48 closed days covered 3+ of 4 slots
- * (#698). Below the floor a closed day is treated exactly like an unclosed
+ * The floor is calibrated on two months of steady logging, not guessed: about two
+ * of three closed days covered 3+ of 4 slots (#698). Below the floor a closed day is treated exactly like an unclosed
  * one: it contributes nothing, and it does not pretend to.
  */
 

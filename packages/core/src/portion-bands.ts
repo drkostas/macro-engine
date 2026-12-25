@@ -11,11 +11,10 @@
  * plan, so the plain distribution of what was actually eaten is the honest anchor.
  *
  * ⚠️ THE THREE PERCENTILES ARE NOT SYMMETRIC, ON PURPOSE. Small is the 25th and usual the 50th,
- * but large is the 90th rather than the 75th. This owner's habits are tight: the 75th percentile
- * of his oats is 40g against a usual 30g, so "large oats" would have meant barely more than
- * normal, and the feature would read as not listening. The 90th reaches properly while still
- * excluding a single outlier, which matters because one 300g cherry-tomato entry sits far above a
- * 120g 75th percentile. Raw maximum was rejected for exactly that reason.
+ * but large is the 90th rather than the 75th. Habits are tight: with a usual 30g of a food and a
+ * 75th percentile of 40g, "large" would mean barely more than normal, and the feature would read as
+ * not listening. The 90th reaches properly while still excluding a single outlier, such as one 300g
+ * entry of a food that is nearly always under 120g. The raw maximum was rejected for that reason.
  */
 export interface PortionBand { small: number; usual: number; large: number; n: number }
 
@@ -23,7 +22,7 @@ export interface PortionBand { small: number; usual: number; large: number; n: n
 export const MIN_OBSERVATIONS = 4;
 
 /**
- * The per-category fallback, itself computed from this owner's history rather than a food table,
+ * The per-category fallback, itself computed from one person's log rather than a food table,
  * so a food they have never logged still lands near how they eat that kind of food. Categories
  * with too little history of their own share the neutral default.
  */

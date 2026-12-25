@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.2
+
+No rule and no number of the package changed. The comments, which also stand in the type files, are written for any reader, and the examples in the tests are invented.
+
 ## 0.16.1
 
 `reconcile` spreads a weight change over every day between two weigh-ins.

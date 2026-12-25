@@ -36,7 +36,7 @@ export interface ResolvedItem {
    * ⛔ THIS IS THE ONLY THING THAT MAKES THE PLAUSIBILITY GUARD HONEST. It used to decide from
    * `weighMethod`, which is one value for the whole meal, so in a `mixed` meal a weighed 200 g of
    * chicken was scaled down to 81 g because a guess about nuts was wrong. A guess is what may be
-   * corrected; a weight he took is not.
+   * corrected; a weight that was taken is not.
    */
   stated: boolean;
 }
@@ -45,7 +45,7 @@ export type WeighMethod =
   | "weighed" | "counted" | "portion_words" | "total_split"
   | "bites" | "budget_fit" | "mixed";
 
-/** A bite is a third of one unit of the food. The owner's bread slice is 30g, so a bite is 10g. */
+/** A bite is a third of one unit of the food. A 30g slice of bread gives a bite of 10g. */
 export const BITE_FRACTION = 3;
 /** A bite of something with no unit at all. One constant, adjustable once real use says otherwise. */
 export const BITE_DEFAULT_G = 15;
@@ -135,9 +135,9 @@ export function resolveQuantities(input: ResolveInput): ResolveResult {
         const band = bandFor(bands, ing.id, ing.category);
         const fitted = Math.round(byId.get(ing.id) ?? band.usual);
         // ⛔ The solver fits to the budget, and the budget knows nothing about how much of THIS
-        // food he has ever eaten. "Some nuts" came back as 113 g, which is 720 kcal of nuts. His
+        // food this person has ever eaten. "Some nuts" came back as 113 g, which is 720 kcal of nuts. Their
         // own largest portion is the ceiling: an unstated amount is a guess, and a guess should
-        // not exceed anything he has actually done.
+        // not exceed anything they have actually done.
         known.set(i, Math.min(fitted, band.large));
       }
     } else {
