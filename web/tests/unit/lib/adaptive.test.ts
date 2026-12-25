@@ -12,6 +12,7 @@ import {
   type DietBreakLevel,
 } from "@/lib/adaptive";
 import type { DayPoint } from "@/lib/body-comp";
+import type { WeighIn } from "macro-engine-core";
 
 const flat = (n: number, intake: number, w: number, tdee: number): DayPoint[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -117,40 +118,44 @@ describe("M5.3 Diet Break", () => {
   });
 });
 
+/** One weigh-in a day from 1 March 2026. */
+const weighed = (n: number, start: number, dayLoss = 0): WeighIn[] =>
+  Array.from({ length: n }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 2, 1 + i)).toISOString().slice(0, 10),
+    weightKg: start - dayLoss * i,
+  }));
+
 describe("M5.4 Plateau Detection", () => {
   it("short history → not plateau", () => {
-    const r = detectPlateau(flat(10, 2000, 74, 2500), { tdeeStable: true });
-    expect(r.isPlateau).toBe(false);
+    expect(detectPlateau(weighed(10, 80), { tdeeStable: true }).isPlateau).toBe(false);
   });
 
   it("losing weight → not plateau", () => {
-    const r = detectPlateau(losing(30, 2000, 74, 0.1, 2500), { tdeeStable: true });
-    expect(r.isPlateau).toBe(false);
+    expect(detectPlateau(weighed(30, 80, 0.1), { tdeeStable: true }).isPlateau).toBe(false);
   });
 
   it("flat weight for 25 days → plateau", () => {
-    const r = detectPlateau(flat(25, 2000, 74, 2500), { tdeeStable: true });
+    const r = detectPlateau(weighed(25, 80), { tdeeStable: true });
     expect(r.isPlateau).toBe(true);
     expect(r.type).toBe("intake_creep");
   });
 
+  it("three weigh-ins in 25 days say nothing about a plateau", () => {
+    const few = weighed(25, 80).filter((_, i) => i % 12 === 0);
+    expect(detectPlateau(few, { tdeeStable: true }).isPlateau).toBe(false);
+  });
+
   it("flat + hunger_elevated → adaptation", () => {
-    const r = detectPlateau(flat(25, 2000, 74, 2500), {
-      tdeeStable: true, hungerElevated: true,
-    });
-    expect(r.type).toBe("adaptation");
+    expect(detectPlateau(weighed(25, 80), { tdeeStable: true, hungerElevated: true }).type).toBe("adaptation");
   });
 
   it("strength improving → recomp, not plateau", () => {
-    const r = detectPlateau(flat(25, 2000, 74, 2500), {
-      tdeeStable: true, strengthImproving: true,
-    });
+    const r = detectPlateau(weighed(25, 80), { tdeeStable: true, strengthImproving: true });
     expect(r.type).toBe("recomp");
     expect(r.isPlateau).toBe(false);
   });
 
   it("tdee unstable gates plateau", () => {
-    const r = detectPlateau(flat(25, 2000, 74, 2500), { tdeeStable: false });
-    expect(r.isPlateau).toBe(false);
+    expect(detectPlateau(weighed(25, 80), { tdeeStable: false }).isPlateau).toBe(false);
   });
 });

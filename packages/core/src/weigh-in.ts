@@ -1,33 +1,21 @@
 /**
- * Which weigh-ins are him, and which are a typo.
+ * Which weigh-ins are the person, and which are a typing mistake.
  *
- * He enters weigh-ins on Garmin by hand from the gym scale, often, and those are real
- * measurements: "If i manually entered weights on garmin( i did many times in the spring) those are
- * real wrigh ins at the gym. And i may do it sometimes. But if you have a Manual wirgh in that looks
- * like a mn outlier then discard it" (2026-09-25).
- *
- * ⛔ SO THE TEST IS PLAUSIBILITY, NEVER PROVENANCE. A hand-entered weigh-in is not suspect for being
- * hand-entered. It is suspect only when the number cannot be him.
+ * ⛔ THE TEST IS PLAUSIBILITY, NEVER PROVENANCE. A weigh-in that was typed in by hand is a real
+ * measurement like any other. It is suspect only when the number cannot be this person.
  *
  * ## Where the threshold comes from
  *
- * Measured against his own 140 hand-entered weigh-ins rather than chosen. Deviation from the median
- * of the weigh-ins within a fortnight either side:
- *
- *     n=136   median 0.35   p90 1.00   p99 2.07   max 2.15 kg
- *
- * And consecutive weigh-ins one to three days apart, which is the fastest real change:
- *
- *     n=101   median 0.30   p90 1.20   p99 2.00   max 2.40 kg
- *
- * His whole recorded range is 73.2 to 80.5 kg over four years. So **no real weigh-in of his has ever
- * sat more than 2.15 kg from its neighbours**, and 3 kg leaves half a kilo of headroom above that
- * while still catching every shape of typo that matters: a transposed digit (73.2 as 37.2), a stray
- * one (83.2), pounds entered as kilograms (161), a dropped decimal point (732).
+ * It was measured on several years of weigh-ins typed in by hand. The median distance from the
+ * weigh-ins of the two weeks before and after was about a third of a kilogram, and none was much
+ * more than 2 kg away. Two weigh-ins one to three days apart, which is the fastest real change,
+ * differed by less than 2.5 kg. So 3 kg leaves room above every real one, and it still catches the
+ * mistakes that matter: two digits in the wrong order (81.5 as 18.5), a wrong digit (81.5 as 91.5),
+ * pounds entered as kilograms (180), and a missing decimal point (815).
  *
  * The bounds in `weight-reading.ts` are a different job. They refuse 8 kg and 300 kg at the door,
- * which is a reading that cannot be any human. This refuses a reading that cannot be HIM, and it
- * needs his history to say so, which is why it lives here and runs later.
+ * which is a reading that cannot be any human. This refuses a reading that cannot be THIS person, and
+ * it needs their history to say so, which is why it lives here and runs later.
  */
 
 /** One weigh-in, as the trend reads it. */
@@ -45,9 +33,9 @@ export interface Discarded extends WeighIn {
 }
 
 /**
- * How far from its neighbours a weigh-in may sit before it is a typo rather than him.
+ * How far from its neighbours a weigh-in may sit before it is a typing mistake.
  *
- * 3 kg, against a measured maximum of 2.15. Widening this admits typos; narrowing it starts
+ * 3 kg, against a measured maximum of a little over 2. Widening this admits typos; narrowing it starts
  * discarding real weigh-ins, and discarding a real one is worse, because the trend then reads a
  * change that did not happen.
  */
@@ -92,7 +80,7 @@ export function localMedian(
  *
  * A weigh-in with no neighbours is KEPT. There is nothing to judge it against, and throwing away the
  * only reading in a fortnight because it stands alone would quietly empty a sparse stretch of the
- * history, which is most of his last four months.
+ * history.
  */
 export function flagOutliers(
   rows: readonly WeighIn[],

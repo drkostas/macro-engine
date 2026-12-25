@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import {
   computeSodiumTarget,
   computeWaterTarget,
+  dayEffectiveHydration,
   effectiveHydration,
 } from "@/lib/hydration";
 
@@ -38,14 +39,11 @@ async function loadProfileWeight(sql: ReturnType<typeof getDb>): Promise<number 
   return w != null ? Number(w) : null;
 }
 
+/** The caffeine allowance is one for the whole day, so the drinks are added up before it is judged. */
 function sumEffective(logs: DrinkEntry[]): number {
-  return logs.reduce(
-    (sum, d) => sum + effectiveHydration(d.volume_ml, {
-      ethanolG: d.ethanol_g ?? 0,
-      caffeineMg: d.caffeine_mg ?? 0,
-    }),
-    0,
-  );
+  return dayEffectiveHydration(
+    logs.map((d) => ({ volumeMl: d.volume_ml, ethanolG: d.ethanol_g ?? 0, caffeineMg: d.caffeine_mg ?? 0 })),
+  ).effectiveMl;
 }
 
 export async function POST(req: NextRequest) {
