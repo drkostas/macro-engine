@@ -32,6 +32,51 @@ describe("reconcile", () => {
     );
     expect(out[2].source).toBe("extrapolated"); expect(out[2].ate).toBeCloseTo(2400, 0); expect(out[2].intervalEnd).toBe("2026-09-03");
   });
+  it("counts a day that is missing from the list as an unlogged day", () => {
+    // 1 kg gained over 5 days = 7700 kcal, 1540 a day. Only one of the five days is in the list, and it
+    // carries its own share, never the shares of the four that are missing.
+    const out = reconcile(
+      [{ date: "2026-09-01", weightKg: 75 }, { date: "2026-09-06", weightKg: 76 }],
+      [day("2026-09-02"), day("2026-09-08")],
+    );
+    expect(out[0]).toMatchObject({ source: "extrapolated", intervalStart: "2026-09-01", intervalEnd: "2026-09-06" });
+    expect(out[0].deficit).toBeCloseTo(1540, 0);
+    expect(out[1].deficit).toBeCloseTo(1540, 0);
+  });
+  it("takes the logged days from the weight change before a missing day gets its share", () => {
+    // 7700 kcal gained over 5 days, 300 of it on the logged day. The unlogged day and the three missing
+    // ones share 7400.
+    const out = reconcile(
+      [{ date: "2026-09-01", weightKg: 75 }, { date: "2026-09-06", weightKg: 76 }],
+      [day("2026-09-01", { observed: true, loggedKcal: 2700, loggedShare: 1 }), day("2026-09-03")],
+    );
+    expect(out[0].deficit).toBe(300);
+    expect(out[1].deficit).toBeCloseTo(7400 / 4, 0);
+  });
+  it("never reads a period without an unlogged day as a rate of zero", () => {
+    // The last period is fully logged, so the day after it borrows from the period before.
+    const out = reconcile(
+      [{ date: "2026-09-01", weightKg: 75 }, { date: "2026-09-03", weightKg: 75 }, { date: "2026-09-04", weightKg: 75 }],
+      [day("2026-09-01"), day("2026-09-02"), day("2026-09-03", { observed: true, loggedKcal: 2000, loggedShare: 1 }), day("2026-09-05")],
+    );
+    expect(out[3]).toMatchObject({ source: "extrapolated", intervalStart: "2026-09-01", intervalEnd: "2026-09-03" });
+    expect(out[3].ate).toBeCloseTo(2400, 0);
+  });
+  it("never reads a period without a single listed day as a rate of zero", () => {
+    const out = reconcile(
+      [{ date: "2026-09-01", weightKg: 75 }, { date: "2026-09-03", weightKg: 75 }, { date: "2026-09-06", weightKg: 75 }],
+      [day("2026-09-01"), day("2026-09-02"), day("2026-09-07")],
+    );
+    expect(out[2].ate).toBeCloseTo(2400, 0);
+  });
+  it("leaves an unlogged day unknown when no period gives a rate", () => {
+    const out = reconcile(
+      [{ date: "2026-09-01", weightKg: 75 }, { date: "2026-09-02", weightKg: 75 }],
+      [day("2026-09-01", { observed: true, loggedKcal: 2000, loggedShare: 1 }), day("2026-09-03"), day("2026-09-04", { estimatedKcal: 2100 })],
+    );
+    expect(out.map((d) => d.source)).toEqual(["observed", "unknown", "estimated"]);
+    expect(out[2].deficit).toBe(-300);
+  });
   it("leaves unobserved days unknown with fewer than two weigh-ins, observed ones observed", () => {
     const out = reconcile(
       [{ date: "2026-09-01", weightKg: 75 }],

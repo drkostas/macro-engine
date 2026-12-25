@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.1
+
+`reconcile` spreads a weight change over every day between two weigh-ins.
+
+- A day between two weigh-ins that is missing from the list (nothing is known about its burn) counts as an unlogged day. Before, the whole weight change was put on the days that were listed. With 1 kg gained over five days and one of them listed, that day read as 7,700 kcal too much instead of 1,540, and every day after the last weigh-in repeated it.
+- A period in which every day was logged, or none is listed, no longer gives a rate of zero. The days after it read as days without any food. They now borrow from the nearest period that has a rate, and are `unknown` when there is none.
+
 ## 0.16.0
 
 The energy in a kilogram of weight change can be the person's own.
