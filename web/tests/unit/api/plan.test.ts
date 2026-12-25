@@ -92,6 +92,24 @@ describe("GET /api/nutrition/plan", () => {
     expect(body.slotBudgets).toHaveLength(4);
   });
 
+  it("sees a stall in six weeks of weigh-ins", async () => {
+    const before = queryHandler;
+    queryHandler = (query, values) => {
+      if (query.includes("FROM weight_log") && query.includes("ORDER BY date\n")) {
+        const last = new Date(`${String(values[1])}T00:00:00Z`).getTime();
+        return Array.from({ length: 14 }, (_, i) => ({
+          date: new Date(last - (13 - i) * 3 * 86400000).toISOString().slice(0, 10),
+          weight_grams: 80_000,
+        }));
+      }
+      return before(query, values);
+    };
+    const body = await (await GET(new NextRequest("http://localhost/api/nutrition/plan?date=2026-04-14"))).json();
+    expect(body.context.adaptive.plateau.daysStalled).toBeGreaterThanOrEqual(21);
+    // Without a steady estimate of the daily burn a stall is not yet a plateau.
+    expect(body.context.adaptive.plateau.isPlateau).toBe(false);
+  });
+
   it("returns 404+needsOnboarding when profile is missing", async () => {
     queryHandler = (query: string) => {
       if (query.includes("FROM nutrition_profile")) return [];

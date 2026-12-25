@@ -7,8 +7,8 @@ import {
 } from "@/lib/macro-engine";
 
 describe("computeStepCalories", () => {
-  it("floors NEAT steps at 3000 minimum", () => {
-    expect(computeStepCalories(1000, 80, 0)).toBeCloseTo(101.52, 1);
+  it("counts the steps that were taken, also on a day with few", () => {
+    expect(computeStepCalories(1000, 80, 0)).toBeCloseTo(33.84, 1);
   });
   it("subtracts run steps from total", () => {
     expect(computeStepCalories(10_000, 80, 5000)).toBeCloseTo(169.2, 1);
@@ -18,9 +18,8 @@ describe("computeStepCalories", () => {
     const b = computeStepCalories(10_000, 100, 0);
     expect(b / a).toBeCloseTo(100 / 60, 2);
   });
-  it("handles zero steps via the floor", () => {
-    // 0 steps → max(0 - 0, 3000) = 3000 → 3000 * 0.000423 * 80 = 101.52
-    expect(computeStepCalories(0, 80, 0)).toBeCloseTo(101.52, 1);
+  it("gives nothing for no steps", () => {
+    expect(computeStepCalories(0, 80, 0)).toBe(0);
   });
 });
 

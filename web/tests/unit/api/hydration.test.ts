@@ -121,6 +121,19 @@ describe("GET /api/nutrition/hydration", () => {
     expect(body.logs).toHaveLength(2);
   });
 
+  it("judges the caffeine of the whole day, and not of each cup", async () => {
+    // Each coffee stays under 500 mg, so a check of one cup at a time takes nothing off.
+    const coffee = { ts: "2026-04-22T08:00:00Z", volume_ml: 400, ethanol_g: 0, caffeine_mg: 380 };
+    queryHandler = (query) => {
+      if (query.includes("FROM nutrition_profile")) return [profileRow()];
+      if (query.includes("FROM hydration_log")) return [{ date: TODAY, logs: [coffee, coffee, coffee], sodium_mg: 0 }];
+      return [];
+    };
+    const body = await (await GET()).json();
+    expect(body.effectiveMl).toBeLessThan(1200);
+    expect(body.effectiveMl).toBeGreaterThan(0);
+  });
+
   it("returns 404 when no profile", async () => {
     queryHandler = () => [];
     const res = await GET();

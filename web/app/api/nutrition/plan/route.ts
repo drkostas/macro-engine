@@ -25,11 +25,12 @@ import {
 } from "@/lib/adaptive";
 import type { DayPoint } from "@/lib/body-comp";
 import { computeRefeedTargets, isRefeedDay } from "@/lib/refeed";
+import { weighIns } from "@/lib/streak";
 import { computeHooperAlert } from "@/lib/subjective";
 import {
   computeSodiumTarget,
   computeWaterTarget,
-  effectiveHydration,
+  dayEffectiveHydration,
   isHyponatremiaRisk,
 } from "@/lib/hydration";
 import {
@@ -419,14 +420,6 @@ export async function GET(req: NextRequest) {
 
     const dietBreakLevel: DietBreakLevel = recommendDietBreak(deficitDays);
 
-    // Weight-stall = consecutive days where weight didn't drop ≥ 0.1 kg.
-    let weightStallDays = 0;
-    for (let i = history.length - 1; i > 0; i--) {
-      const drop = history[i - 1].weightKg - history[i].weightKg;
-      if (drop >= 0.1) break;
-      weightStallDays++;
-    }
-
     // Weight-loss velocity (%/wk) from the last 7 days of history
     let velocityPctPerWk = 0;
     if (history.length >= 7 && weightKg > 0) {
@@ -440,20 +433,22 @@ export async function GET(req: NextRequest) {
     const hrvTrendPct: number = Number(healthForAdaptive.hrv_7d_trend_pct ?? 0);
     const readinessAvg: number = Number(healthForAdaptive.readiness_score ?? 80);
 
+    // A stall is judged on six weeks of dated weigh-ins, and it needs three of them. Fourteen days of
+    // plan rows, each with the last known weight, could never show one, and a week without a
+    // weigh-in counted as seven days of stall.
+    let plateau: PlateauResult | null = detectPlateau(
+      await weighIns(sql, new Date(new Date(date).getTime() - 41 * 86400000).toISOString().slice(0, 10), date),
+      { tdeeStable: adaptiveTdee != null && !adaptiveTdee.driftFlag },
+    );
+
     const refeedPressureScore = computeRefeedPressureScore({
       deficitDays,
-      weightStallDays,
+      weightStallDays: plateau.daysStalled,
       hrv7dTrendPct: hrvTrendPct,
       readinessAvg,
       bfTier: contextTier,
       weightLossVelocityPctPerWk: velocityPctPerWk,
     });
-
-    let plateau: PlateauResult | null = history.length >= 21
-      ? detectPlateau(history, {
-          tdeeStable: adaptiveTdee != null && !adaptiveTdee.driftFlag,
-        })
-      : null;
 
     // ---- M7.7: Hooper alert overrides plateau type → adaptation ----
     // Subjective wellness is the primary plateau classifier per V2 §4.4.
@@ -509,12 +504,9 @@ export async function GET(req: NextRequest) {
     `) as HydrationLogRow[];
     const hydrationLogs = hydrationRows[0]?.logs ?? [];
     const sodiumCurrent = hydrationRows[0]?.sodium_mg ?? 0;
-    const waterEffective = hydrationLogs.reduce(
-      (sum, d) => sum + effectiveHydration(d.volume_ml, {
-        ethanolG: d.ethanol_g ?? 0, caffeineMg: d.caffeine_mg ?? 0,
-      }),
-      0,
-    );
+    const waterEffective = dayEffectiveHydration(
+      hydrationLogs.map((d) => ({ volumeMl: d.volume_ml, ethanolG: d.ethanol_g ?? 0, caffeineMg: d.caffeine_mg ?? 0 })),
+    ).effectiveMl;
     const waterTarget = weightKg > 0 ? computeWaterTarget(weightKg) : null;
     const sodiumTarget = computeSodiumTarget({ sweatL: 0 });
     // Rough hourly rate for the hyponatremia check: assume the water was

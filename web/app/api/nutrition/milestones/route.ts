@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { MILESTONES, type Stats } from "@/lib/milestones";
-import { computeStreak, type ClosedDay } from "@/app/api/nutrition/streak/route";
+import { computeStreak, largestWeightDropKg, loggedDays, weighIns } from "@/lib/streak";
 
 /**
  * GET /api/nutrition/milestones
@@ -13,27 +13,14 @@ import { computeStreak, type ClosedDay } from "@/app/api/nutrition/streak/route"
 export async function GET() {
   const sql = getDb();
 
-  const closedDays = (await sql`
-    SELECT date, tdee_used, actual_calories, deficit_used
-    FROM nutrition_day
-    WHERE status = 'closed'
-      AND tdee_used IS NOT NULL
-      AND actual_calories IS NOT NULL
-      AND deficit_used IS NOT NULL
-    ORDER BY date DESC
-  `) as ClosedDay[];
-  const { streak } = computeStreak(closedDays);
+  const { streak } = computeStreak(await loggedDays(sql));
 
   const mealRows = (await sql`SELECT COUNT(*)::int AS c FROM meal_log`) as Array<{ c: number }>;
   const dayRows = (await sql`SELECT COUNT(*)::int AS c FROM nutrition_day WHERE status = 'closed'`) as Array<{ c: number }>;
-  const weightRows = (await sql`
-    SELECT MIN(weight_grams)::int AS lowest, MAX(weight_grams)::int AS highest
-    FROM weight_log
-  `) as Array<{ lowest: number | null; highest: number | null }>;
-
-  const highest = weightRows[0]?.highest ?? 0;
-  const lowest = weightRows[0]?.lowest ?? 0;
-  const kgLost = highest > 0 && lowest > 0 ? (highest - lowest) / 1000 : 0;
+  // The largest drop from one weigh-in to a later one. The highest weight minus the lowest one, in
+  // any order, called a gain from 70 kg to 75 kg "5 kg lost".
+  const readings = await weighIns(sql, "1900-01-01", "9999-12-31");
+  const kgLost = largestWeightDropKg(readings.map((w) => ({ date: w.date, kg: w.weightKg })));
 
   const stats: Stats = {
     streak,

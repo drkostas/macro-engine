@@ -179,41 +179,45 @@ describe("getRateCap", () => {
   });
 });
 
+/** One weigh-in a day from 1 March 2026. */
+const weighed = (kg: readonly number[]) =>
+  kg.map((weightKg, i) => ({ date: new Date(Date.UTC(2026, 2, 1 + i)).toISOString().slice(0, 10), weightKg }));
+
 describe("computeWeeklyRatePct", () => {
   it("linear 1%/week loss → ~-1", () => {
-    const weights = Array.from({ length: 8 }, (_, i) => 74.2 - 0.106 * i);
+    const weights = weighed(Array.from({ length: 8 }, (_, i) => 74.2 - 0.106 * i));
     const r = computeWeeklyRatePct(weights);
     expect(r).toBeGreaterThan(-1.1);
     expect(r).toBeLessThan(-0.9);
   });
   it("stable near zero", () => {
-    expect(Math.abs(computeWeeklyRatePct([74.2, 74.2, 74.2, 74.2]))).toBeLessThan(0.1);
+    expect(Math.abs(computeWeeklyRatePct(weighed([74.2, 74.2, 74.2, 74.2])))).toBeLessThan(0.1);
   });
-  it("throws on <2", () => { expect(() => computeWeeklyRatePct([74.2])).toThrow(); });
+  it("throws on <2", () => { expect(() => computeWeeklyRatePct(weighed([74.2]))).toThrow(); });
 });
 
 describe("checkRateCap", () => {
   const losingWeights = (dailyPct: number, days: number) => {
     const dailyLoss = 74.2 * dailyPct / 100;
-    return Array.from({ length: days }, (_, i) => 74.2 - dailyLoss * i);
+    return weighed(Array.from({ length: days }, (_, i) => 74.2 - dailyLoss * i));
   };
 
   it("green at 0.5%/wk", () => {
     const w = losingWeights(0.071, 14);
-    expect(checkRateCap(w, "T2", "standard", w[w.length - 1], 30).status).toBe("green");
+    expect(checkRateCap(w, "T2", "standard", w[w.length - 1].weightKg, 30).status).toBe("green");
   });
-  it("red at 1.5%/wk sustained (user's current 1.49%)", () => {
+  it("red at 1.5%/wk sustained", () => {
     const w = losingWeights(0.213, 14);
-    expect(checkRateCap(w, "T2", "standard", w[w.length - 1], 30).status).toBe("red");
+    expect(checkRateCap(w, "T2", "standard", w[w.length - 1].weightKg, 30).status).toBe("red");
   });
   it("suppressed in first 14 days of cut", () => {
     const w = losingWeights(0.3, 14);
-    expect(checkRateCap(w, "T2", "standard", w[w.length - 1], 7).status).toBe("suppressed");
+    expect(checkRateCap(w, "T2", "standard", w[w.length - 1].weightKg, 7).status).toBe("suppressed");
   });
   it("aggressive loosens classification", () => {
     const w = losingWeights(0.157, 14); // ~1.1%/wk
-    expect(checkRateCap(w, "T2", "standard", w[w.length - 1], 30).status).toBe("red");
-    expect(checkRateCap(w, "T2", "aggressive", w[w.length - 1], 30).status).toBe("yellow");
+    expect(checkRateCap(w, "T2", "standard", w[w.length - 1].weightKg, 30).status).toBe("red");
+    expect(checkRateCap(w, "T2", "aggressive", w[w.length - 1].weightKg, 30).status).toBe("yellow");
   });
 });
 
