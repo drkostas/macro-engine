@@ -1,10 +1,17 @@
-/** Energy reconciliation between weigh-ins (soma#891). Kostas's rule: a day is observed only when a
+/** Energy reconciliation between weigh-ins (soma#891). The rule: a day is observed only when a
  *  person closed it or every slot was logged; everything else is extrapolated. Between two
  *  weigh-ins the weight change fixes the interval's total energy balance; observed days contribute
  *  what was logged; one intake rate A closes the interval: an unlogged day eats A, a partly logged
  *  day eats its logged kcal plus A times the share of the day it did not log. Days before the
- *  first or after the last weigh-in borrow the nearest interval's A. With fewer than two weigh-ins
- *  nothing is solved and every day is unknown.
+ *  first or after the last weigh-in borrow the nearest interval's A.
+ *
+ *  A day of the interval that is missing from the list (no burn is known for it) is an unlogged day
+ *  too. It burns the average of the interval's listed days and eats A, so the weight change is spread
+ *  over the whole interval and never put on the few days that are listed.
+ *
+ *  An interval gives an A only when it has an unlogged day to solve it from. One in which every day
+ *  was logged, or none is listed, says nothing about an unlogged day, and nobody borrows from it.
+ *  With no A at all (fewer than two weigh-ins, or only such intervals) an unlogged day is unknown.
  *
  *  A day the person did not log can carry their own estimate of what they ate (`estimatedKcal`).
  *  It takes the place of A for that day and counts as known in the interval's balance, so the
@@ -13,6 +20,8 @@
 import { personalKcalPerKg, type DayPoint } from "./body-comp";
 
 export const KCAL_PER_KG = 7700; // the constant body-comp already uses
+
+const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
 
 export interface DayIn {
   date: string;
@@ -53,24 +62,21 @@ export interface DayOut {
 export function reconcile(weighIns: { date: string; weightKg: number }[], days: DayIn[], opts: { kcalPerKg?: number } = {}): DayOut[] {
   const kcalPerKg = opts.kcalPerKg ?? KCAL_PER_KG;
   const w = [...weighIns].filter((x) => x.weightKg > 0).sort((a, b) => a.date.localeCompare(b.date));
-  const unknown = (d: DayIn): DayOut => ({
-    date: d.date, ate: d.loggedKcal, burn: d.burn, deficit: d.loggedKcal - d.burn, source: "unknown", intervalStart: null, intervalEnd: null,
-  });
-  // With fewer than two weigh-ins nothing can be extrapolated, but an observed
-  // day is still observed: its intake was logged, no scale needed.
-  if (w.length < 2) {
-    return days.map((d) => {
-      if (d.observed) return { ...unknown(d), source: "observed" as const };
-      const e = estimated(d);
-      return e === null ? unknown(d) : { ...unknown(d), ate: e, deficit: e - d.burn, source: "estimated" as const };
-    });
-  }
+  // Without a rate nothing can be extrapolated, but an observed day is still
+  // observed: its intake was logged, no scale needed.
+  const withoutRate = (d: DayIn): DayOut => {
+    const e = estimated(d);
+    const ate = e ?? d.loggedKcal;
+    const source: DaySource = d.observed ? "observed" : e !== null ? "estimated" : "unknown";
+    return { date: d.date, ate, burn: d.burn, deficit: ate - d.burn, source, intervalStart: null, intervalEnd: null };
+  };
 
   const out = new Map<string, DayOut>();
   const rates: { start: string; end: string; A: number }[] = [];
   for (let i = 0; i + 1 < w.length; i++) {
     const start = w[i].date, end = w[i + 1].date;
     const inRange = days.filter((d) => d.date >= start && d.date < end);
+    if (inRange.length === 0) continue;
     const implied = (w[i + 1].weightKg - w[i].weightKg) * kcalPerKg;
     let known = 0, unknownShare = 0, partialFixed = 0;
     for (const d of inRange) {
@@ -79,14 +85,17 @@ export function reconcile(weighIns: { date: string; weightKg: number }[], days: 
       else if (e !== null) known += e - d.burn;
       else { unknownShare += Math.max(0, 1 - d.loggedShare); partialFixed += d.loggedKcal - d.burn; }
     }
-    const A = unknownShare > 0 ? (implied - known - partialFixed) / unknownShare : 0;
-    rates.push({ start, end, A });
+    const missing = Math.max(0, dayNumber(end) - dayNumber(start) - new Set(inRange.map((d) => d.date)).size);
+    const averageBurn = inRange.reduce((sum, d) => sum + d.burn, 0) / inRange.length;
+    const unlogged = unknownShare + missing;
+    const A = unlogged > 0 ? (implied - known - partialFixed + missing * averageBurn) / unlogged : 0;
+    if (unlogged > 0) rates.push({ start, end, A });
     for (const d of inRange) out.set(d.date, fill(d, A, start, end));
   }
   for (const d of days) {
     if (out.has(d.date)) continue;
-    const r = d.date < rates[0].start ? rates[0] : rates[rates.length - 1];
-    out.set(d.date, fill(d, r.A, r.start, r.end));
+    const r = rates.length > 0 && d.date < rates[0].start ? rates[0] : rates[rates.length - 1];
+    out.set(d.date, r ? fill(d, r.A, r.start, r.end) : withoutRate(d));
   }
   return days.map((d) => out.get(d.date)!);
 }
@@ -117,8 +126,6 @@ export interface EnergyDensity {
   /** logged days in a row up to the last day given, to show how far a measurement is */
   loggedRun: number;
 }
-
-const dayNumber = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
 
 /**
  * The energy in a kilogram of this person's weight change, measured with personalKcalPerKg on the
