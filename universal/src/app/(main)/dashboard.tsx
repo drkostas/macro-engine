@@ -210,7 +210,7 @@ function Meal({ slot, plan, day, onOpen, onSkip }: { slot: string; plan: Plan; d
           {name}
         </Words>
       </View>
-      <Words tone="soft">{logged ? `${sum("calories")} kcal, ${sum("protein")} g protein` : `about ${number(budget?.calories ?? 0)} kcal`}</Words>
+      <Words tone="soft">{logged ? `${sum("calories")} kcal, ${sum("protein")} g protein` : day.closed ? "Nothing logged" : `about ${number(budget?.calories ?? 0)} kcal`}</Words>
       {meals.map((m) => (
         <Words key={m.id}>{m.food_name}</Words>
       ))}
@@ -220,7 +220,7 @@ function Meal({ slot, plan, day, onOpen, onSkip }: { slot: string; plan: Plan; d
           {m.food_name}
         </Words>
       ))}
-      {!logged && budget && budget.calories > 0 ? (
+      {!logged && !day.closed && budget && budget.calories > 0 ? (
         <Words tone="soft">{`${number(budget.protein)} g protein, ${number(budget.carbs)} g carbs, ${number(budget.fat)} g fat${budget.fiber > 0 ? `, ${number(budget.fiber)} g fiber` : ""}`}</Words>
       ) : null}
       {day.closed ? null : (

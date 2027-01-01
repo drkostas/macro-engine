@@ -7,7 +7,7 @@ import { Words } from "./words";
 
 const [WIDTH, HEIGHT, PAD] = [290, 130, 8];
 /** The room at the left for the numbers of the scale. */
-const SCALE = 50;
+const SCALE = 56;
 
 /** A line over time, with its scale at the left and the first and the last day under it. */
 export function LineChart({ values, dots, from, to, says }: {

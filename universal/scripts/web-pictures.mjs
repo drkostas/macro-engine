@@ -69,7 +69,9 @@ const LOOKS = [
     name: "day-scrolled",
     url: "/dashboard",
     act: async (page) => {
-      await page.getByTestId("page").evaluate((el) => el.scrollTo(0, 700));
+      await page.getByTestId("page").evaluate((el) => {
+        el.scrollTop = 700;
+      });
       await page.getByTestId("day-strip").waitFor();
     },
     shows: [", 1,284 of 2,140, 60%"],
@@ -202,7 +204,8 @@ for (const look of LOOKS) {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300); // the last frame of something that opens
     errors.push(...(await page.evaluate(cut)).map((words) => `cut or out of the screen: ${words}`));
-    if (!(await page.evaluate(() => document.fonts.check("17px Archivo-450") && document.fonts.check("17px Archivo-650")))) errors.push("the letters of the app did not load");
+    const letters = await page.evaluate(() => Promise.all(["Archivo-450", "Archivo-650"].map(async (name) => (await document.fonts.load(`17px ${name}`)).length)));
+    if (letters.includes(0)) errors.push("the letters of the app did not load");
   } catch (e) {
     errors.push(String(e.message).split("\n").slice(0, 3).join(" "));
   }
