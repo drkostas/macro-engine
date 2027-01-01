@@ -578,8 +578,8 @@ function DashboardInner() {
                     {f.unit}
                   </dd>
                   <dd className="text-[15px] text-soft tnum">
-                    {!wide && f.target > 0 && `of ${number(f.target)}${f.unit}, `}
-                    <span>{f.target > 0 ? Math.round((f.value / f.target) * 100) : 0}%</span>
+                    {!wide && f.target > 0 && `of ${number(f.target)}${f.unit}`}
+                    <span className={wide ? "" : "block"}>{f.target > 0 ? Math.round((f.value / f.target) * 100) : 0}%</span>
                   </dd>
                 </div>
               );

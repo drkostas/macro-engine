@@ -71,11 +71,11 @@ export function StatusRow({
 
   return (
     <div data-testid="status-row" className="flex flex-wrap items-center gap-2.5 py-3">
-      {injury && pill("injury", "Injury", <><span className="uppercase">{injury.type}</span>, {injury.phase}</>)}
+      {injury && pill("injury", "Injury", <span><span className="uppercase">{injury.type}</span>, {injury.phase}</span>)}
       {taper && pill("taper", "Race", <>{taper.phase.replace(/_/g, " ")}, {formatDaysUntil(taper.daysUntil)}</>)}
       {climateActive && climate && pill("climate", "Climate", climate.env)}
       {anyInactive && (
-        <button type="button" data-testid="status-setup-button" aria-label="Add status" aria-expanded={setupOpen} onClick={() => setSetupOpen((x) => !x)} className="link px-2">
+        <button type="button" data-testid="status-setup-button" aria-label="Add status" aria-expanded={setupOpen} onClick={() => setSetupOpen((x) => !x)} className="link">
           {setupOpen ? "Close" : "Add another"}
         </button>
       )}
