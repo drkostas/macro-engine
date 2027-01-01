@@ -121,5 +121,5 @@ export function wrapupTakeaway(w: WeeklyWrapup): string {
     else if (w.weightDeltaKg < 0) parts.push(`weight down ${Math.abs(w.weightDeltaKg).toFixed(1)} kg`);
     else parts.push(`weight up ${w.weightDeltaKg.toFixed(1)} kg`);
   }
-  return parts.join(". ") + ".";
+  return parts.map((part) => `${part[0].toUpperCase()}${part.slice(1)}.`).join(" ");
 }
