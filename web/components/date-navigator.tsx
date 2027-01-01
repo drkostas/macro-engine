@@ -17,17 +17,6 @@ const DAY_TYPE_LABELS: Record<string, string> = {
   race: "Race", race_eve: "Race Eve",
 };
 
-const DAY_TYPE_COLORS: Record<string, string> = {
-  rest: "bg-surface-elevated text-text-secondary",
-  easy_run: "bg-teal-bg text-success border-emerald-800",
-  hard_run: "bg-warm-bg text-warning border-warm-dim",
-  long_run: "bg-red-950 text-danger border-red-800",
-  gym: "bg-teal-bg text-teal border-teal-dim",
-  gym_and_run: "bg-indigo-bg text-indigo border-indigo-dim",
-  race: "bg-warm-bg text-warm border-warm-dim",
-  race_eve: "bg-warm-bg text-warm border-warm-dim",
-};
-
 function addDays(dateStr: string, days: number): string {
   const d = new Date(dateStr + "T12:00:00");
   d.setDate(d.getDate() + days);
@@ -51,72 +40,55 @@ export function DateNavigator({
   const dayType = trainingDayType ?? "rest";
 
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center gap-2">
-        <button
-          onClick={() => onDateChange(addDays(date, -1))}
-          className="w-11 h-11 rounded-lg bg-surface-elevated hover:bg-surface-hover text-text-secondary hover:text-white flex items-center justify-center transition-colors text-lg"
-          aria-label="Previous day"
-        >
-          &larr;
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 md:flex-col md:items-start">
+      <div className="-mx-3 flex items-center">
+        <button type="button" onClick={() => onDateChange(addDays(date, -1))} className="flex h-11 w-11 items-center justify-center" aria-label="Previous day">
+          <Point back />
         </button>
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-sm text-text">{formatDate(date)}</p>
-            <span className={`text-[10px] px-2 py-0.5 rounded-full border ${DAY_TYPE_COLORS[dayType] ?? "bg-surface-elevated text-text-secondary"}`}>
-              {DAY_TYPE_LABELS[dayType] ?? dayType}
-            </span>
-          </div>
-          {!today && (
-            <button
-              onClick={() => onDateChange(new Date().toISOString().split("T")[0])}
-              className="text-xs text-teal hover:text-teal-light py-0.5"
-            >
-              Back to today
-            </button>
-          )}
-        </div>
-        <button
-          onClick={() => onDateChange(addDays(date, 1))}
-          className="w-11 h-11 rounded-lg bg-surface-elevated hover:bg-surface-hover text-text-secondary hover:text-white flex items-center justify-center transition-colors text-lg"
-          aria-label="Next day"
-        >
-          &rarr;
+        <p>
+          {formatDate(date)}
+          <span className="text-soft">, {(DAY_TYPE_LABELS[dayType] ?? dayType).toLowerCase()}</span>
+        </p>
+        <button type="button" onClick={() => onDateChange(addDays(date, 1))} className="flex h-11 w-11 items-center justify-center" aria-label="Next day">
+          <Point />
         </button>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-6">
+        {!today && (
+          <button type="button" onClick={() => onDateChange(new Date().toISOString().split("T")[0])} className="link">
+            Back to today
+          </button>
+        )}
         {isClosed && (
-          <>
-            <span className="text-xs px-2.5 py-1.5 rounded-full bg-surface-elevated text-text-secondary">
-              Closed
-            </span>
+          <span className="flex items-center gap-4">
+            <span className="text-soft">Closed</span>
             {onReopenDay && (
-              <button onClick={onReopenDay} className="text-xs text-text-muted hover:text-text underline py-1">
-                reopen
+              <button type="button" onClick={onReopenDay} className="link">
+                Reopen
               </button>
             )}
-          </>
+          </span>
         )}
-
         {!isClosed && today && !hasMeals && onCopyYesterday && (
-          <button
-            onClick={onCopyYesterday}
-            className="text-xs px-3 py-2.5 rounded-lg bg-surface-elevated hover:bg-surface-hover text-text-secondary hover:text-white transition-colors"
-          >
+          <button type="button" onClick={onCopyYesterday} className="link">
             Copy yesterday
           </button>
         )}
-
         {!isClosed && today && hasMeals && onCloseDay && (
-          <button
-            onClick={onCloseDay}
-            className="text-xs px-3 py-2.5 rounded-lg bg-surface-elevated hover:bg-surface-hover text-text-secondary hover:text-white transition-colors"
-          >
+          <button type="button" onClick={onCloseDay} className="link">
             Close day
           </button>
         )}
       </div>
     </div>
+  );
+}
+
+function Point({ back = false }: { back?: boolean }) {
+  return (
+    <svg width="11" height="18" viewBox="0 0 11 18" aria-hidden="true" className={back ? "rotate-180" : ""}>
+      <path d="M2 2l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

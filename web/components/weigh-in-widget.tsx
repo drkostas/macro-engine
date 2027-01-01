@@ -59,21 +59,23 @@ export function WeighInWidget({ currentWeight, onSaved }: WeighInWidgetProps) {
   if (!open) {
     return (
       <button
+        type="button"
         onClick={() => { setVal(currentWeight); setOpen(true); }}
-        className="t-caption text-text-muted hover:text-warm transition-colors tnum inline-flex items-center gap-1"
+        className="inline-flex min-h-[44px] items-center gap-2.5 tnum"
         aria-label="Update weight"
       >
-        {currentWeight.toFixed(1)} kg
-        <span className="opacity-60">✎</span>
+        <span className="big text-[26px]">{currentWeight.toFixed(1)} kg</span>
+        <span className="text-[16px] underline underline-offset-4">change</span>
       </button>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-2 bg-surface-elevated rounded-lg px-2 py-1 border border-border-glow">
+    <span className="flex flex-wrap items-center gap-3">
       <input
         ref={inputRef}
         type="number"
+        aria-label="Weight in kilograms"
         step="0.1"
         min="20"
         max="400"
@@ -83,23 +85,16 @@ export function WeighInWidget({ currentWeight, onSaved }: WeighInWidgetProps) {
           if (e.key === "Enter") save();
           if (e.key === "Escape") cancel();
         }}
-        className="w-16 bg-transparent t-body text-text text-right focus:outline-none tnum"
+        className="field !w-24 text-right tnum"
       />
-      <span className="t-caption text-text-muted">kg</span>
-      <button
-        onClick={save}
-        disabled={saving}
-        className="t-caption bg-warm hover:bg-warm-light text-white px-2 py-0.5 rounded-md disabled:opacity-50"
-      >
+      <span>kg</span>
+      <button type="button" onClick={save} disabled={saving} className="btn small">
         {saving ? "..." : "Save"}
       </button>
-      <button
-        onClick={cancel}
-        className="t-caption text-text-muted hover:text-text"
-      >
+      <button type="button" onClick={cancel} className="link">
         Cancel
       </button>
-      {error && <span className="t-caption text-danger">{error}</span>}
+      {error && <span className="text-alarm">{error}</span>}
     </span>
   );
 }

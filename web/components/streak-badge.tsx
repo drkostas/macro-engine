@@ -20,12 +20,8 @@ export function StreakBadge() {
   if (streak === null || streak < 2) return null;
 
   return (
-    <span
-      role="status"
-      aria-label={`Streak ${streak} days`}
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warm/15 border border-warm/30 text-warm text-[10px] font-medium tracking-wide uppercase"
-    >
-      <span aria-hidden="true">🔥</span>
+    <span role="status" aria-label={`Streak ${streak} days`}>
+      <span className="text-soft">Streak </span>
       <span>{streak} days</span>
     </span>
   );

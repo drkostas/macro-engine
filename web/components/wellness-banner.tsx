@@ -31,26 +31,13 @@ export function WellnessBanner() {
 
   if (!alert || alert.alertLevel === "normal") return null;
 
-  const tone = alert.alertLevel === "high"
-    ? "bg-danger/15 border-danger/40 text-danger"
-    : "bg-warm/10 border-warm/30 text-warm";
-
-  const z = alert.zScore.toFixed(1);
-  const severity = alert.alertLevel === "high" ? "High" : "Elevated";
-
+  const high = alert.alertLevel === "high";
   return (
-    <div
-      role="status"
-      data-testid="wellness-banner"
-      className={`flex items-start gap-3 border rounded-lg px-3 py-2 text-xs ${tone}`}
-    >
-      <div className="flex-1">
-        <p className="font-semibold leading-tight">{severity} fatigue signal</p>
-        <p className="text-[11px] opacity-80 mt-0.5 leading-relaxed">
-          Hooper Z-score {z} vs 28-day baseline. A refeed or rest day is
-          usually the fastest reset.
-        </p>
-      </div>
+    <div role="status" data-testid="wellness-banner" className={`note max-w-[860px] ${high ? "alarm" : ""}`}>
+      <p className="font-[650]">{high ? "High" : "Elevated"} fatigue signal</p>
+      <p className="text-soft">
+        Hooper Z-score {alert.zScore.toFixed(1)} vs 28-day baseline. A refeed or rest day is usually the fastest reset.
+      </p>
     </div>
   );
 }

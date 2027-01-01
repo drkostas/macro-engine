@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { InfoTip } from "./info-tip";
+import { Arrow, Round } from "./look/parts";
 
 interface DrinkType {
   name: string;
@@ -64,82 +65,53 @@ export function DrinkLogger({ date, drinks, totalDrinkCalories, disabled, onChan
   };
 
   return (
-    <div className="bg-surface rounded-2xl border border-border overflow-hidden">
-      <div className="w-full px-4 py-3 flex justify-between items-center min-h-[44px]">
-        <button
-          onClick={() => setExpanded(!expanded)}
-          className="flex items-center text-xs font-semibold text-text-secondary uppercase tracking-wider gap-1"
-        >
-          Drinks
-          <span className="text-xs text-text-muted">{expanded ? "▲" : "▼"}</span>
+    <div className="py-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className="flex min-h-[44px] items-center gap-3">
+          <span className="text-[22px] font-[650] leading-tight">Drinks</span>
+          <Arrow down={expanded} />
         </button>
         <InfoTip text="Alcohol calories are offset from carbs and fat targets. Alcohol also pauses fat oxidation for several hours per drink." />
-        <div className="flex items-center gap-2 ml-auto">
-          {totalDrinkCalories > 0 && (
-            <span className="text-xs text-warm">{totalDrinkCalories} kcal</span>
-          )}
-          {totalPauseHours > 0 && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-warm-bg text-warm border border-warm-dim">
-              Fat burn paused ~{totalPauseHours}h
-            </span>
-          )}
-        </div>
+        <p className="ml-auto text-right tnum">
+          {totalDrinkCalories > 0 && <span>{Math.round(totalDrinkCalories)} kcal</span>}
+          {totalPauseHours > 0 && <span className="text-hot"> Fat burn paused ~{totalPauseHours}h</span>}
+        </p>
       </div>
 
       {expanded && (
-        <div className="px-4 pb-4 space-y-3">
-          {/* Logged drinks */}
+        <div className="max-w-[760px] pt-2">
           {drinks.map((d) => (
-            <div key={d.id} className="flex items-center justify-between bg-base/50 rounded-md px-3 py-2.5 min-h-[44px]">
-              <span className="text-sm text-text">{d.name} ({d.quantity_ml}ml)</span>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-text-secondary">{d.calories} kcal</span>
+            <div key={d.id} className="flex min-h-[46px] items-center justify-between gap-4">
+              <span>
+                {d.name} <span className="text-soft tnum">{d.quantity_ml} ml</span>
+              </span>
+              <span className="flex items-center gap-5">
+                <span className="text-soft tnum">{d.calories} kcal</span>
                 {!disabled && (
-                  <button
-                    onClick={() => deleteDrink(d.id)}
-                    className="w-8 h-8 flex items-center justify-center text-sm text-text-faint hover:text-danger rounded"
-                  >
-                    x
+                  <button type="button" onClick={() => deleteDrink(d.id)} className="link">
+                    Remove
                   </button>
                 )}
-              </div>
+              </span>
             </div>
           ))}
 
-          {/* Add drink */}
           {!disabled && (
-            <div className="flex gap-2 items-end">
-              <div className="flex-1">
-                <label className="text-[10px] text-text-muted block mb-1">Type</label>
-                <select
-                  value={selectedType}
-                  onChange={(e) => setSelectedType(e.target.value)}
-                  className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2.5 text-xs text-text min-h-[44px]"
-                >
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-4 pt-3">
+              <label className="min-w-[220px] flex-1">
+                Type
+                <select value={selectedType} onChange={(e) => setSelectedType(e.target.value)} className="field mt-1.5">
                   {Object.entries(drinkTypes).map(([key, dt]) => (
                     <option key={key} value={key}>{dt.name} ({dt.default_ml}ml)</option>
                   ))}
                 </select>
+              </label>
+              <div className="flex items-center gap-3">
+                <Round sign="less" quiet aria-label="One drink less" onClick={() => setQuantity(Math.max(1, quantity - 1))} />
+                <span className="w-6 text-center font-[650] tnum">{quantity}</span>
+                <Round sign="more" quiet aria-label="One drink more" onClick={() => setQuantity(quantity + 1)} />
               </div>
-              <div className="w-20">
-                <label className="text-[10px] text-text-muted block mb-1">Qty</label>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="w-9 h-9 bg-surface-elevated rounded-lg text-text-secondary text-sm hover:bg-surface-hover"
-                  >-</button>
-                  <span className="text-xs text-text w-5 text-center">{quantity}</span>
-                  <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="w-9 h-9 bg-surface-elevated rounded-lg text-text-secondary text-sm hover:bg-surface-hover"
-                  >+</button>
-                </div>
-              </div>
-              <button
-                onClick={logDrink}
-                disabled={logging}
-                className="px-4 py-2.5 bg-warm hover:bg-warm-light text-white text-xs rounded-lg font-medium disabled:opacity-50 min-h-[44px]"
-              >
+              <button type="button" onClick={logDrink} disabled={logging} className="btn">
                 Log
               </button>
             </div>

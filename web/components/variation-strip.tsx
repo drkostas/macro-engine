@@ -22,49 +22,40 @@ interface Props {
 
 export function VariationStrip({ variations, activeId, macros, budget, onSwitch, onLog, onAdd }: Props) {
   return (
-    <div className="bg-base/50 rounded-xl border border-border-glow p-3 space-y-2">
-      <p className="text-[10px] font-semibold text-warm uppercase tracking-wider">
-        Variations · tap to edit
-      </p>
-      <div className="space-y-1.5">
+    <section aria-label="Variations">
+      <h2 className="text-[20px] leading-tight">Variations</h2>
+      <p className="mt-1 text-[16px] text-soft">Put two or three versions together and log the one you like.</p>
+      <div className="rows mt-2">
         {variations.map((v, i) => {
           const isActive = v.id === activeId;
-          const m = macros.get(v.id);
-          const cal = Math.round(m?.calories ?? 0);
+          const cal = Math.round(macros.get(v.id)?.calories ?? 0);
           const delta = cal - budget.calories;
-          const deltaLabel = delta === 0 ? "on" : `${delta > 0 ? "+" : ""}${delta}`;
-          const deltaClass = Math.abs(delta) <= 50
-            ? "bg-success/15 text-success"
-            : delta > 0
-              ? "bg-warm/15 text-warm"
-              : "bg-danger/15 text-danger";
           const label = autoNameVariation(v, i);
           return (
             <div
               key={v.id}
               role="button"
               tabIndex={0}
+              data-active={isActive ? "true" : "false"}
               onClick={() => !isActive && onSwitch(v.id)}
               onKeyDown={(e) => { if (e.key === "Enter" && !isActive) onSwitch(v.id); }}
-              className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 min-h-[44px] cursor-pointer transition-colors ${
-                isActive
-                  ? "bg-teal-bg border border-teal"
-                  : "bg-surface-elevated border border-border-subtle hover:bg-surface-hover"
-              }`}
+              className="flex min-h-[60px] cursor-pointer items-center gap-3 py-2"
             >
-              <span className={`w-2 h-2 rounded-full ${isActive ? "bg-teal" : "bg-text-faint"}`} />
-              <span className="text-xs font-semibold text-text-secondary w-6">V{i + 1}</span>
-              <span className="text-sm text-text flex-1 truncate">{label}</span>
-              <span className="text-[11px] text-text-muted tnum">{cal} kcal</span>
-              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${deltaClass} tnum`}>
-                {deltaLabel}
+              <span aria-hidden="true" className={`h-4 w-4 flex-none rounded-[4px] ${isActive ? "bg-hot" : "border-2 border-soft"}`} />
+              <span className={`flex-none ${isActive ? "font-[650]" : ""}`}>V{i + 1}</span>
+              <span className="min-w-0 flex-1">
+                {label !== `V${i + 1}` && <span className="block truncate">{label}</span>}
+                <span className="block text-[15px] text-soft tnum">
+                  <span>{cal} kcal</span>
+                  {cal > 0 && <span>{delta === 0 ? ", on target" : `, ${Math.abs(delta)} ${delta > 0 ? "over" : "under"}`}</span>}
+                </span>
               </span>
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onLog(v.id); }}
+                disabled={cal === 0}
                 aria-label={`Log V${i + 1}`}
-                className={`text-[11px] font-semibold px-3 py-1 rounded border border-teal transition-colors ${
-                  isActive ? "bg-teal text-base" : "bg-transparent text-teal hover:bg-teal-bg"
-                }`}
+                className="ghost small"
               >
                 Log
               </button>
@@ -72,12 +63,9 @@ export function VariationStrip({ variations, activeId, macros, budget, onSwitch,
           );
         })}
       </div>
-      <button
-        onClick={onAdd}
-        className="w-full text-xs text-teal font-medium py-2 rounded-lg border border-dashed border-border-glow hover:bg-teal-bg/30 transition-colors"
-      >
+      <button type="button" onClick={onAdd} className="ghost small mt-3">
         + New variation
       </button>
-    </div>
+    </section>
   );
 }

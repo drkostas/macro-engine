@@ -27,7 +27,7 @@ function renderAdherence(d: DayCompleteData) {
     return {
       tone: "success" as const,
       text: margin > 50
-        ? `Deficit hit with ${margin} kcal to spare — nice.`
+        ? `Deficit hit with ${margin} kcal to spare.`
         : `Deficit hit on target (${actualDeficit} vs ${goal}).`,
     };
   }
@@ -74,75 +74,40 @@ export function DayCompleteModal({ open, data, onDismiss }: Props) {
   const protein = renderProtein(data);
   const milestone = isStreakMilestone(data.streak ?? 0);
 
-  const toneClass = {
-    success: "text-success",
-    warn: "text-warm",
-    danger: "text-danger",
-    neutral: "text-text-secondary",
-  }[adherence.tone];
+  const toneClass = { success: "text-green", warn: "text-hot", danger: "text-alarm", neutral: "" }[adherence.tone];
+  const summary = [
+    ["Ate", data.actualCalories],
+    ["Target", data.targetCalories],
+    ["Burn", data.tdee],
+  ] as const;
 
   return (
-    <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4"
-      role="dialog"
-      aria-label="Day complete"
-      onClick={onDismiss}
-    >
-      <div className="absolute inset-0 bg-black/70" />
-      <div
-        className="relative bg-surface-elevated border border-border-glow rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="text-center mb-5">
-          <span className="t-eyebrow">Day closed</span>
-          {milestone && (
-            <div className="t-headline text-warm mt-2" aria-label="Streak milestone">
-              {milestone === "100" && "🏆 100-day streak!"}
-              {milestone === "30" && "🔥 30-day streak!"}
-              {milestone === "7" && "⭐ 7-day streak!"}
-            </div>
-          )}
-        </div>
-
-        {/* Adherence */}
-        <div className={`t-body mb-3 ${toneClass}`}>
-          {adherence.text}
-        </div>
-
-        {/* Protein line */}
-        {protein && (
-          <div className={`t-body mb-3 ${protein.hit ? "text-success" : "text-warm"}`}>
-            {protein.hit ? "✓" : "!"} {protein.text}
-          </div>
+    <div className="veil" role="dialog" aria-modal="true" aria-label="Day complete" onClick={onDismiss}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <h2 className="title">Day closed</h2>
+        {milestone && (
+          <p className="mt-2 text-[22px] font-[650] text-hot" aria-label="Streak milestone">
+            {milestone}-day streak!
+          </p>
         )}
-
-        {/* Streak */}
+        <p className={`mt-4 ${toneClass}`}>{adherence.text}</p>
+        {protein && <p className={`mt-1 ${protein.hit ? "text-green" : "text-hot"}`}>{protein.text}</p>}
         {typeof data.streak === "number" && data.streak > 0 && !milestone && (
-          <div className="t-body text-text-secondary mb-3">
-            🔥 {data.streak} day{data.streak === 1 ? "" : "s"} on track.
-          </div>
+          <p className="mt-1">
+            {data.streak} day{data.streak === 1 ? "" : "s"} on track.
+          </p>
         )}
 
-        {/* Ate vs target summary */}
-        <div className="bg-base/50 rounded-2xl p-3 grid grid-cols-3 gap-2 t-caption tnum mb-5">
-          <div>
-            <div className="text-text-muted">Ate</div>
-            <div className="text-text font-semibold">{Math.round(data.actualCalories).toLocaleString()}</div>
-          </div>
-          <div>
-            <div className="text-text-muted">Target</div>
-            <div className="text-text">{Math.round(data.targetCalories).toLocaleString()}</div>
-          </div>
-          <div>
-            <div className="text-text-muted">Burn</div>
-            <div className="text-text">{Math.round(data.tdee).toLocaleString()}</div>
-          </div>
-        </div>
+        <dl className="my-7 flex flex-wrap gap-x-9 gap-y-4">
+          {summary.map(([name, kcal]) => (
+            <div key={name}>
+              <dt className="text-[15px] text-soft">{name}</dt>
+              <dd className="big text-[26px]">{Math.round(kcal).toLocaleString("en-US")}</dd>
+            </div>
+          ))}
+        </dl>
 
-        <button
-          onClick={onDismiss}
-          className="w-full bg-warm hover:bg-warm-light text-white t-body font-medium py-2.5 rounded-xl transition-colors"
-        >
+        <button type="button" onClick={onDismiss} className="btn w-full">
           Done
         </button>
       </div>

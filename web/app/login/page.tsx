@@ -1,6 +1,10 @@
 "use client";
 import { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { Sandwich } from "@/components/look/sandwich";
+import type { Shape } from "@/lib/look/sandwich";
+
+const MEALS: Array<[string, number, Shape]> = [["Breakfast", 500, "slab"], ["Lunch", 700, "lettuce"], ["Dinner", 600, "cheese"]];
 
 function LoginForm() {
   const search = useSearchParams();
@@ -28,28 +32,30 @@ function LoginForm() {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-base p-6">
-      <form onSubmit={submit} className="bg-surface-elevated border border-border-glow rounded-2xl p-6 w-full max-w-sm space-y-4">
-        <h1 className="t-headline text-text">MacroEngine</h1>
-        <p className="t-caption text-text-muted">Enter the shared password to continue.</p>
+    <main className="edge grid flex-1 content-center gap-x-16 gap-y-12 py-12 md:grid-cols-[minmax(0,400px)_minmax(0,1fr)] md:items-center">
+      <form onSubmit={submit}>
+        <h1 className="title">macro-engine</h1>
+        <p className="mb-6 mt-2.5">Enter the shared password to continue.</p>
         <input
           type="password"
           autoFocus
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full bg-base border border-border-subtle rounded-lg px-3 py-2 text-text"
+          aria-label="Password"
+          className="field"
           placeholder="Password"
         />
-        {error && <p className="t-caption text-danger">{error}</p>}
-        <button
-          type="submit"
-          disabled={loading || !password}
-          className="w-full bg-teal text-base py-2.5 rounded-lg font-semibold disabled:opacity-50"
-        >
+        {error && <p role="alert" className="note alarm mt-4">{error}</p>}
+        <button type="submit" disabled={loading || !password} className="btn hot mt-5 w-full">
           {loading ? "Signing in\u2026" : "Sign in"}
         </button>
       </form>
+      <Sandwich
+        name="Three meals between two pieces of bread"
+        goal={2100}
+        layers={MEALS.map(([name, kcal, shape], i) => ({ id: name, name, value: "", kcal, shape, state: i === 2 ? "next" : "eaten" }))}
+      />
     </main>
   );
 }

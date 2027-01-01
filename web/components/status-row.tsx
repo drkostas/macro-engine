@@ -22,8 +22,8 @@ function isClimateActive(c: ClimateContext | null): boolean {
 
 function formatDaysUntil(n: number): string {
   if (n === 0) return "today";
-  if (n > 0) return `${n}d to go`;
-  return `${Math.abs(n)}d post`;
+  const days = `${Math.abs(n)} day${Math.abs(n) === 1 ? "" : "s"}`;
+  return n > 0 ? `in ${days}` : `${days} ago`;
 }
 
 export function StatusRow({
@@ -50,121 +50,48 @@ export function StatusRow({
 
   if (!anyActive) return null;
 
-  return (
-    <div
-      data-testid="status-row"
-      className="border border-border-glow rounded-lg bg-surface-elevated p-2 flex items-center gap-1 flex-wrap"
+  const pill = (key: StatusKey, title: string, words: React.ReactNode) => (
+    <button
+      type="button"
+      data-testid={`status-pill-${key}`}
+      data-expanded={expanded === key ? "true" : "false"}
+      aria-expanded={expanded === key}
+      onClick={() => onToggleExpanded(key)}
+      className="chip"
     >
-      {injuryActive && injury && (
-        <button
-          type="button"
-          data-testid="status-pill-injury"
-          data-expanded={expanded === "injury" ? "true" : "false"}
-          onClick={() => onToggleExpanded("injury")}
-          className={`text-[11px] font-semibold rounded-full px-3 py-1 border transition-colors ${
-            expanded === "injury"
-              ? "bg-teal-bg text-teal border-teal"
-              : "bg-surface-hover text-text border-border-subtle hover:text-teal"
-          }`}
-        >
-          <span className="text-text-muted mr-1">Injury</span>
-          <span className="uppercase">{injury.type}</span>
-          <span className="text-text-muted mx-1">·</span>
-          <span className="capitalize">{injury.phase}</span>
-        </button>
-      )}
-      {taperActive && taper && (
-        <button
-          type="button"
-          data-testid="status-pill-taper"
-          data-expanded={expanded === "taper" ? "true" : "false"}
-          onClick={() => onToggleExpanded("taper")}
-          className={`text-[11px] font-semibold rounded-full px-3 py-1 border transition-colors ${
-            expanded === "taper"
-              ? "bg-teal-bg text-teal border-teal"
-              : "bg-surface-hover text-text border-border-subtle hover:text-teal"
-          }`}
-        >
-          <span className="text-text-muted mr-1">Race</span>
-          <span className="capitalize">{taper.phase.replace(/_/g, " ")}</span>
-          <span className="text-text-muted mx-1">·</span>
-          {formatDaysUntil(taper.daysUntil)}
-        </button>
-      )}
-      {climateActive && climate && (
-        <button
-          type="button"
-          data-testid="status-pill-climate"
-          data-expanded={expanded === "climate" ? "true" : "false"}
-          onClick={() => onToggleExpanded("climate")}
-          className={`text-[11px] font-semibold rounded-full px-3 py-1 border transition-colors ${
-            expanded === "climate"
-              ? "bg-teal-bg text-teal border-teal"
-              : "bg-surface-hover text-text border-border-subtle hover:text-teal"
-          }`}
-        >
-          <span className="text-text-muted mr-1">Climate</span>
-          <span className="capitalize">{climate.env}</span>
-        </button>
-      )}
+      <span className="font-[450]">{title}</span>
+      {words}
+    </button>
+  );
+  const start = (key: StatusKey, words: string) => (
+    <button type="button" onClick={() => { setSetupOpen(false); onToggleExpanded(key); }} className="ghost small">
+      {words}
+    </button>
+  );
+
+  return (
+    <div data-testid="status-row" className="flex flex-wrap items-center gap-2.5 py-3">
+      {injury && pill("injury", "Injury", <><span className="uppercase">{injury.type}</span>, {injury.phase}</>)}
+      {taper && pill("taper", "Race", <>{taper.phase.replace(/_/g, " ")}, {formatDaysUntil(taper.daysUntil)}</>)}
+      {climateActive && climate && pill("climate", "Climate", climate.env)}
       {anyInactive && (
-        <div className="relative ml-auto">
-          <button
-            type="button"
-            data-testid="status-setup-button"
-            aria-label="Add status"
-            onClick={() => setSetupOpen((x) => !x)}
-            className="text-[12px] rounded-full w-6 h-6 bg-surface-hover border border-border-subtle text-text-muted hover:text-teal flex items-center justify-center"
-          >
-            ⚙
-          </button>
-          {setupOpen && (
-            <div className="absolute right-0 mt-1 z-10 bg-surface-elevated border border-border-glow rounded-lg p-2 flex flex-col gap-1 min-w-[160px] shadow-lg">
-              {!injuryActive && (
-                <button
-                  type="button"
-                  onClick={() => { setSetupOpen(false); onToggleExpanded("injury"); }}
-                  className="text-[11px] text-text-secondary hover:text-teal text-left px-2 py-1 rounded hover:bg-surface-hover"
-                >
-                  + Log injury
+        <button type="button" data-testid="status-setup-button" aria-label="Add status" aria-expanded={setupOpen} onClick={() => setSetupOpen((x) => !x)} className="link px-2">
+          {setupOpen ? "Close" : "Add another"}
+        </button>
+      )}
+      {setupOpen && (
+        <div className="flex w-full flex-wrap items-center gap-2.5 pt-1">
+          {!injuryActive && start("injury", "Log injury")}
+          {!taperActive && start("taper", "Set race")}
+          {!climateActive && (
+            <>
+              <span className="ml-1 text-soft">Climate</span>
+              {([["altitude", "Altitude"], ["heat", "Heat"], ["cold", "Cold"]] as const).map(([env, words]) => (
+                <button key={env} type="button" onClick={() => void setClimate(env)} className="ghost small">
+                  {words}
                 </button>
-              )}
-              {!taperActive && (
-                <button
-                  type="button"
-                  onClick={() => { setSetupOpen(false); onToggleExpanded("taper"); }}
-                  className="text-[11px] text-text-secondary hover:text-teal text-left px-2 py-1 rounded hover:bg-surface-hover"
-                >
-                  + Set race
-                </button>
-              )}
-              {!climateActive && (
-                <>
-                  <span className="text-[10px] text-text-faint uppercase tracking-wider px-2">Climate</span>
-                  <button
-                    type="button"
-                    onClick={() => void setClimate("altitude")}
-                    className="text-[11px] text-text-secondary hover:text-teal text-left px-2 py-1 rounded hover:bg-surface-hover"
-                  >
-                    Altitude
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void setClimate("heat")}
-                    className="text-[11px] text-text-secondary hover:text-teal text-left px-2 py-1 rounded hover:bg-surface-hover"
-                  >
-                    Heat
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void setClimate("cold")}
-                    className="text-[11px] text-text-secondary hover:text-teal text-left px-2 py-1 rounded hover:bg-surface-hover"
-                  >
-                    Cold
-                  </button>
-                </>
-              )}
-            </div>
+              ))}
+            </>
           )}
         </div>
       )}

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { autoCategorizeFood, type FoodCategory } from "@/lib/auto-categorize";
 import type { Ingredient } from "@/lib/portion-solver";
+import { Choice } from "./look/parts";
 
 interface IngredientPickerProps {
   ingredients: Ingredient[];
@@ -140,37 +141,29 @@ export function IngredientPicker({
     const isSelected = selected.has(ing.id);
     const fav = isFav(ing);
     return (
-      <div
-        key={ing.id}
-        className={`w-full flex items-center gap-1 rounded-lg transition-colors min-h-[44px] ${
-          isSelected
-            ? "bg-teal-bg border border-teal-dim"
-            : "hover:bg-surface-elevated border border-transparent"
-        }`}
-      >
+      <div key={ing.id} className="flex min-h-[48px] items-center gap-1">
         <button
+          type="button"
           onClick={(e) => toggleFavorite(ing, e)}
-          className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-md transition-colors ${
-            fav ? "text-warm hover:text-warm-light" : "text-text-faint hover:text-warm-dim"
-          }`}
+          className={`flex h-11 w-9 flex-none items-center justify-center ${fav ? "text-hot" : "text-soft hover:text-hot"}`}
           aria-label={fav ? `Unfavorite ${ing.name}` : `Favorite ${ing.name}`}
           title={fav ? "Unfavorite" : "Favorite"}
         >
-          {fav ? "★" : "☆"}
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 1.8l2.5 5.3 5.8.7-4.3 4 1.1 5.700L10 14.700l-5.1 2.800L6 11.800l-4.3-4 5.8-.7z" fill={fav ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+          </svg>
         </button>
         <button
+          type="button"
+          aria-pressed={isSelected}
           onClick={(e) => { e.preventDefault(); onToggle(ing); }}
-          className="flex-1 flex items-center justify-between pr-3 py-2 text-left"
+          className="group flex min-w-0 flex-1 items-center justify-between gap-4 py-2 text-left"
         >
-          <div className="flex items-center gap-2.5">
-            <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
-              isSelected ? "bg-teal border-teal text-white" : "border-border-glow"
-            }`}>
-              {isSelected && <span className="text-[10px]">&#10003;</span>}
-            </span>
-            <span className="text-sm text-text">{ing.name}</span>
-          </div>
-          <span className="text-[11px] text-text-muted">
+          <span className="flex min-w-0 items-center gap-3">
+            <Tick on={isSelected} />
+            <span className={`min-w-0 break-words group-hover:underline group-hover:underline-offset-4 ${isSelected ? "font-[650]" : ""}`}>{ing.name}</span>
+          </span>
+          <span className="flex-none text-[15px] text-soft tnum" title="Kilocalories and protein in 100 g">
             {Math.round(ing.calories_per_100g)} | {Math.round(ing.protein_per_100g)}P
           </span>
         </button>
@@ -178,116 +171,70 @@ export function IngredientPicker({
     );
   };
 
-  return (
-    <div className="space-y-3">
-      {/* Tabs */}
-      <div className="flex gap-1 bg-surface-elevated rounded-lg p-0.5">
-        {(["mine", "search", "presets"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`flex-1 py-2.5 text-xs font-medium rounded-md transition-colors min-h-[44px] ${
-              tab === t ? "bg-surface-hover text-white" : "text-text-secondary hover:text-text"
-            }`}
-          >
-            {t === "mine" ? "My Ingredients" : t === "search" ? "Search USDA" : "Presets"}
-          </button>
-        ))}
-      </div>
+  const group = (title: React.ReactNode, items: Ingredient[], key?: string) => (
+    <div key={key}>
+      <p className="mb-1 mt-5 font-[650]">{title}</p>
+      <div className="grid gap-x-10 xl:grid-cols-2">{items.map(renderIngredientRow)}</div>
+    </div>
+  );
 
-      {/* My Ingredients tab */}
+  const list = "mt-3 max-h-[min(560px,62dvh)] overflow-y-auto overscroll-contain pr-2";
+
+  return (
+    <div>
+      <Choice
+        name="Where to look"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { key: "mine", label: "My Ingredients" },
+          { key: "search", label: "Search USDA" },
+          { key: "presets", label: "Presets" },
+        ]}
+      />
+
       {tab === "mine" && (
-        <div className="space-y-2">
-          {/* Search filter */}
+        <>
           <input
             type="text"
             value={myFilter}
             onChange={(e) => setMyFilter(e.target.value)}
             placeholder="Filter ingredients..."
-            className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2.5 text-sm placeholder-text-faint focus:outline-none focus:border-teal-dim"
+            aria-label="Filter ingredients"
+            className="field mt-4"
           />
-
-          <div className="space-y-3 max-h-[300px] overflow-y-auto">
-            {/* Favorites section */}
-            {!myFilter && favoriteIngredients.length > 0 && (
-              <div>
-                <p className="text-[10px] font-semibold text-warm uppercase tracking-wider mb-1">
-                  ★ Favorites
-                </p>
-                <div className="space-y-0.5">
-                  {favoriteIngredients.map(renderIngredientRow)}
-                </div>
-              </div>
-            )}
-
-            {/* Recently used section */}
-            {!myFilter && recentIngredients.length > 0 && (
-              <div>
-                <p className="text-[10px] font-semibold text-teal uppercase tracking-wider mb-1">
-                  Recently Used
-                </p>
-                <div className="space-y-0.5">
-                  {recentIngredients.map(renderIngredientRow)}
-                </div>
-              </div>
-            )}
-
-            {/* Category groups */}
+          <p className="mt-3 text-[15px] text-soft">The numbers are kilocalories and protein in 100 g.</p>
+          <div className={list}>
+            {!myFilter && favoriteIngredients.length > 0 && group("★ Favorites", favoriteIngredients)}
+            {!myFilter && recentIngredients.length > 0 && group("Recently used", recentIngredients)}
             {CATEGORY_ORDER.map((cat) => {
               const items = filteredGrouped.get(cat);
-              if (!items?.length) return null;
-              return (
-                <div key={cat}>
-                  <p className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-                    {CATEGORY_LABELS[cat]}
-                  </p>
-                  <div className="space-y-0.5">
-                    {items.map(renderIngredientRow)}
-                  </div>
-                </div>
-              );
+              return items?.length ? group(CATEGORY_LABELS[cat], items, cat) : null;
             })}
-
-            {myFilter && filteredGrouped.size === 0 && (
-              <p className="text-xs text-text-muted text-center py-3">No matching ingredients.</p>
-            )}
+            {myFilter && filteredGrouped.size === 0 && <p className="py-4 text-soft">No matching ingredients.</p>}
           </div>
-        </div>
+        </>
       )}
 
-      {/* Search USDA tab */}
       {tab === "search" && (
-        <div className="space-y-2">
+        <>
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search foods... (type to search)"
-            className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2.5 text-sm placeholder-text-faint focus:outline-none focus:border-teal-dim"
+            placeholder="Search foods..."
+            aria-label="Search foods"
+            className="field mt-4"
             autoFocus
           />
-          {searching && <p className="text-[10px] text-text-muted">Searching...</p>}
+          {searching && <p className="mt-3 text-soft">Searching...</p>}
 
-          {/* Show recent ingredients as suggestions when search is empty */}
+          {/* The foods that are used often, until somebody types */}
           {query.length < 2 && recentIngredients.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-[10px] text-text-muted uppercase tracking-wider">Frequently used</p>
-              {recentIngredients.map((ing) => (
-                <button
-                  key={ing.id}
-                  onClick={() => onToggle(ing)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-colors min-h-[44px] ${
-                    selected.has(ing.id) ? "bg-teal-bg border border-teal-dim" : "hover:bg-surface-elevated border border-transparent"
-                  }`}
-                >
-                  <span className="text-sm text-text">{ing.name}</span>
-                  <span className="text-[11px] text-text-muted">{Math.round(ing.calories_per_100g)} cal/100g</span>
-                </button>
-              ))}
-            </div>
+            <div className={list}>{group("Frequently used", recentIngredients)}</div>
           )}
 
-          <div className="space-y-1 max-h-[250px] overflow-y-auto">
+          <div className={`rows ${list}`}>
             {searchResults.map((food) => {
               const category = autoCategorizeFood({
                 calories: food.calories, protein: food.protein,
@@ -296,48 +243,52 @@ export function IngredientPicker({
               return (
                 <button
                   key={food.id}
+                  type="button"
+                  aria-pressed={selected.has(`usda_${food.id}`)}
                   onClick={() => onAddUsda(food)}
-                  className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-surface-elevated transition-colors min-h-[44px]"
+                  className="group flex w-full items-center gap-3 py-3 text-left"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-text truncate">{food.name}</span>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-surface-hover text-text-secondary shrink-0 ml-2">
-                      {category}
+                  <Tick on={selected.has(`usda_${food.id}`)} />
+                  <span className="min-w-0">
+                    <span className="block break-words group-hover:underline group-hover:underline-offset-4">{food.name}</span>
+                    <span className="block text-[15px] text-soft tnum">
+                      {category}, in 100 g {food.calories} kcal, {food.protein}P {food.carbs}C {food.fat}F
                     </span>
-                  </div>
-                  <p className="text-[10px] text-text-muted mt-0.5">
-                    Per 100g: {food.calories} kcal | {food.protein}P | {food.carbs}C | {food.fat}F
-                  </p>
+                  </span>
                 </button>
               );
             })}
-            {query.length >= 2 && !searching && searchResults.length === 0 && (
-              <p className="text-xs text-text-muted text-center py-3">No results found.</p>
-            )}
+            {query.length >= 2 && !searching && searchResults.length === 0 && <p className="py-4 text-soft">No results found.</p>}
           </div>
-        </div>
+        </>
       )}
 
-      {/* Presets tab */}
       {tab === "presets" && (
-        <div className="space-y-1 max-h-[300px] overflow-y-auto">
-          {presets.length === 0 && (
-            <p className="text-xs text-text-muted text-center py-3">No saved presets yet.</p>
-          )}
+        <div className={`rows ${list}`}>
+          {presets.length === 0 && <p className="py-4 text-soft">No saved presets yet.</p>}
           {presets.map((preset) => (
-            <button
-              key={preset.id}
-              onClick={() => onLoadPreset(preset)}
-              className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-surface-elevated transition-colors min-h-[44px]"
-            >
-              <p className="text-sm text-text">{preset.name}</p>
-              <p className="text-[10px] text-text-muted">
-                {Math.round(preset.total_calories)} kcal | {Math.round(preset.total_protein)}P
-              </p>
+            <button key={preset.id} type="button" onClick={() => onLoadPreset(preset)} className="flex min-h-[52px] w-full items-center justify-between gap-4 py-2 text-left hover:underline hover:underline-offset-4">
+              <span className="min-w-0 break-words">{preset.name}</span>
+              <span className="flex-none text-[16px] text-soft tnum">
+                {Math.round(preset.total_calories)} kcal, {Math.round(preset.total_protein)}P
+              </span>
             </button>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/** Whether a food was chosen. */
+function Tick({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden="true" className={`flex h-[22px] w-[22px] flex-none items-center justify-center rounded-[6px] ${on ? "bg-green text-ink" : "border-2 border-soft"}`}>
+      {on && (
+        <svg width="14" height="12" viewBox="0 0 14 12">
+          <path d="M1.5 6l4 4L12.5 1.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+    </span>
   );
 }

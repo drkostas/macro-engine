@@ -1,10 +1,11 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Dashboard smoke", () => {
-  test("loads and renders hero + rings + meal cards", async ({ page }) => {
+  test("loads and renders the sandwich, the numbers and the meals", async ({ page }) => {
     await page.goto("/dashboard");
-    await expect(page.getByText("Today", { exact: true })).toBeVisible();
-    await expect(page.getByText("Calories").first()).toBeVisible();
+    await expect(page.getByTestId("day-title")).toHaveText(/^[\d,]+ (left|over)$/);
+    await expect(page.getByRole("group", { name: "The meals of today" })).toBeVisible();
+    await expect(page.getByText("Eaten", { exact: true })).toBeVisible();
     await expect(page.getByText("Protein").first()).toBeVisible();
     await expect(page.getByText("Carbs").first()).toBeVisible();
     await expect(page.getByText("Fat").first()).toBeVisible();
@@ -21,5 +22,6 @@ test.describe("Dashboard smoke", () => {
     await page.evaluate(() => window.scrollTo(0, 600));
     const floatingBar = page.locator("text=/P$/").locator("..").locator("..");
     await expect(floatingBar.first()).toBeVisible();
+    await expect(page.getByTestId("day-strip")).toContainText(/ of [\d,]+/);
   });
 });

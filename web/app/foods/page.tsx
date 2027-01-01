@@ -2,6 +2,11 @@
 
 import { Suspense, useEffect, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { Facts, Slider } from "@/components/look/parts";
+import { Sandwich } from "@/components/look/sandwich";
+import { autoCategorizeFood } from "@/lib/auto-categorize";
+import { SLOT_LABELS } from "@/lib/look/day";
+import { foodShape } from "@/lib/look/sandwich";
 
 interface FoodResult {
   id: number;
@@ -16,16 +21,9 @@ interface FoodResult {
   db_source: "usda" | "custom";
 }
 
-const SLOT_LABELS: Record<string, string> = {
-  breakfast: "Breakfast",
-  lunch: "Lunch",
-  dinner: "Dinner",
-  pre_sleep: "Pre-Sleep",
-};
-
 export default function LogPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-text-muted">Loading...</div>}>
+    <Suspense fallback={<main className="edge flex-1 pt-9">Loading...</main>}>
       <LogPageInner />
     </Suspense>
   );
@@ -172,205 +170,157 @@ function LogPageInner() {
     }
   }
 
+  const now = selectedFood && scaled(selectedFood, grams);
+  const button = (words: string, ready: boolean, press: () => void) => (
+    <button type="button" onClick={press} disabled={logging || !ready} className="btn hot max-sm:w-full">
+      {logging ? "Logging..." : words}
+    </button>
+  );
+  const addTo = `Add to ${SLOT_LABELS[activeSlot] ?? activeSlot}`;
+
+  // The food between the bread. Until somebody chooses one there is only room for it.
+  const picture = (
+    <Sandwich
+      name="The chosen food"
+      goal={800}
+      empty="Choose a food"
+      layers={
+        selectedFood && now
+          ? [{
+              id: String(selectedFood.id),
+              name: selectedFood.name,
+              value: `${grams} g`,
+              kcal: now.calories,
+              shape: foodShape(autoCategorizeFood({ ...selectedFood, fiber: selectedFood.fiber ?? 0 })),
+              state: "next",
+            }]
+          : []
+      }
+    />
+  );
+
   return (
-    <main className="p-4 md:p-6 max-w-2xl mx-auto space-y-4">
-      <h1 className="text-lg font-bold">Food Library</h1>
-
-      <p className="text-sm text-text-secondary">Browse ingredients, search USDA foods, and manage your custom foods.</p>
-
-      {/* Mode toggle */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => setQuickMode(false)}
-          className={`text-xs px-3 py-1.5 rounded-lg ${!quickMode ? "bg-slate-700 text-white" : "text-text-secondary"}`}
-        >
-          Search Foods
-        </button>
-        <button
-          onClick={() => setQuickMode(true)}
-          className={`text-xs px-3 py-1.5 rounded-lg ${quickMode ? "bg-slate-700 text-white" : "text-text-secondary"}`}
-        >
-          Create Custom
-        </button>
-      </div>
-
-      {!quickMode ? (
-        <>
-          {/* Search bar */}
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search foods (e.g. chicken breast, banana, rice)..."
-            className="w-full bg-surface-elevated border border-border-glow rounded-xl px-4 py-3 text-sm placeholder-text-faint focus:outline-none focus:border-blue-600"
-            autoFocus
-          />
-
-          {/* Results */}
-          {searching && <p className="text-xs text-text-muted">Searching...</p>}
-
-          <div className="space-y-1.5 max-h-[400px] overflow-y-auto">
-            {results.map((food) => (
-              <button
-                key={`${food.db_source}-${food.id}`}
-                onClick={() => {
-                  setSelectedFood(food);
-                  setGrams(food.serving_size_g ?? 100);
-                }}
-                className={`w-full text-left p-3 rounded-lg transition-colors ${
-                  selectedFood?.id === food.id && selectedFood?.db_source === food.db_source
-                    ? "bg-blue-950 border border-blue-700"
-                    : "bg-surface-elevated/60 hover:bg-surface-elevated"
-                }`}
-              >
-                <div className="flex justify-between">
-                  <div>
-                    <p className="text-sm text-text">{food.name}</p>
-                    {food.brand && (
-                      <p className="text-[11px] text-text-muted">{food.brand}</p>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-text-faint uppercase">{food.db_source}</span>
-                </div>
-                <p className="text-xs text-text-secondary mt-1">
-                  Per 100g: {food.calories} kcal | {food.protein}g P | {food.carbs}g C | {food.fat}g F
-                </p>
-              </button>
-            ))}
-
-            {query.length >= 2 && !searching && results.length === 0 && (
-              <p className="text-xs text-text-muted text-center py-4">
-                No results. Try a different search or use Quick Add.
-              </p>
-            )}
-          </div>
-
-          {/* Food Detail / Portion Picker */}
-          {selectedFood && (
-            <div className="bg-surface-elevated rounded-xl border border-border-glow p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-text">{selectedFood.name}</h3>
-
-              <div className="flex items-center gap-3">
-                <label className="text-xs text-text-secondary">Portion:</label>
-                <input
-                  type="number"
-                  value={grams}
-                  onChange={(e) => setGrams(Math.max(1, parseInt(e.target.value) || 0))}
-                  className="w-20 bg-surface border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-center"
-                />
-                <span className="text-xs text-text-secondary">grams</span>
-                <input
-                  type="range"
-                  min={10}
-                  max={500}
-                  step={5}
-                  value={grams}
-                  onChange={(e) => setGrams(parseInt(e.target.value))}
-                  className="flex-1"
-                />
-              </div>
-
-              {/* Scaled macros */}
-              {(() => {
-                const s = scaled(selectedFood, grams);
-                return (
-                  <div className="grid grid-cols-4 gap-2 text-center">
-                    <div className="bg-surface rounded-lg p-2">
-                      <p className="text-sm font-bold text-blue-400">{s.calories}</p>
-                      <p className="text-[10px] text-text-muted">kcal</p>
-                    </div>
-                    <div className="bg-surface rounded-lg p-2">
-                      <p className="text-sm font-bold text-danger">{s.protein}g</p>
-                      <p className="text-[10px] text-text-muted">Protein</p>
-                    </div>
-                    <div className="bg-surface rounded-lg p-2">
-                      <p className="text-sm font-bold text-amber-400">{s.carbs}g</p>
-                      <p className="text-[10px] text-text-muted">Carbs</p>
-                    </div>
-                    <div className="bg-surface rounded-lg p-2">
-                      <p className="text-sm font-bold text-emerald-400">{s.fat}g</p>
-                      <p className="text-[10px] text-text-muted">Fat</p>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <button
-                onClick={logFood}
-                disabled={logging}
-                className="w-full bg-teal-dim hover:bg-teal text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors"
-              >
-                {logging ? "Logging..." : `Add to ${SLOT_LABELS[activeSlot]}`}
-              </button>
-            </div>
-          )}
-        </>
-      ) : (
-        /* Quick Add mode */
-        <div className="bg-surface-elevated rounded-xl border border-border-glow p-4 space-y-3">
-          <h3 className="text-sm font-semibold text-text">Quick Add</h3>
-          <input
-            type="text"
-            value={quickName}
-            onChange={(e) => setQuickName(e.target.value)}
-            placeholder="Food name (e.g. Protein Bar)"
-            className="w-full bg-surface border border-slate-600 rounded-lg px-3 py-2 text-sm"
-          />
-          <div className="grid grid-cols-4 gap-2">
-            <div>
-              <label className="text-[10px] text-text-muted">Calories*</label>
-              <input
-                type="number"
-                value={quickCal}
-                onChange={(e) => setQuickCal(e.target.value)}
-                placeholder="200"
-                className="w-full bg-surface border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-center"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] text-text-muted">Protein (g)</label>
-              <input
-                type="number"
-                value={quickP}
-                onChange={(e) => setQuickP(e.target.value)}
-                placeholder="20"
-                className="w-full bg-surface border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-center"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] text-text-muted">Carbs (g)</label>
-              <input
-                type="number"
-                value={quickC}
-                onChange={(e) => setQuickC(e.target.value)}
-                placeholder="25"
-                className="w-full bg-surface border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-center"
-              />
-            </div>
-            <div>
-              <label className="text-[10px] text-text-muted">Fat (g)</label>
-              <input
-                type="number"
-                value={quickF}
-                onChange={(e) => setQuickF(e.target.value)}
-                placeholder="8"
-                className="w-full bg-surface border border-slate-600 rounded-lg px-2 py-1.5 text-sm text-center"
-              />
-            </div>
-          </div>
-          <button
-            onClick={logQuickAdd}
-            disabled={logging || !quickName || !quickCal}
-            className="w-full bg-teal-dim hover:bg-teal text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors"
-          >
-            {logging ? "Logging..." : `Add to ${SLOT_LABELS[activeSlot]}`}
+    <main className="flex flex-1 flex-col">
+      <div className="edge pb-8 pt-3 md:pt-9">
+        <h1 className="title">Food library</h1>
+        <p className="mt-2.5 max-w-[60ch]">Search the USDA foods and your own, or write down a food that is not in there.</p>
+        <div role="group" aria-label="What to do" className="mt-6 flex flex-wrap gap-2">
+          <button type="button" aria-pressed={!quickMode} onClick={() => setQuickMode(false)} className="chip">
+            Search foods
+          </button>
+          <button type="button" aria-pressed={quickMode} onClick={() => setQuickMode(true)} className="chip">
+            Create custom
           </button>
         </div>
-      )}
+      </div>
 
-      {/* Toast */}
+      <div className="floor edge flex-1 pt-9">
+        {!quickMode ? (
+          <div className="grid gap-x-16 gap-y-9 lg:grid-cols-2">
+            <div className="min-w-0">
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Chicken breast, banana, rice..."
+                aria-label="Search foods"
+                className="field"
+                autoFocus
+              />
+              {searching && <p className="mt-3 text-soft">Searching...</p>}
+
+              <div className="rows mt-2 max-h-[min(560px,60dvh)] overflow-y-auto pr-2">
+                {results.map((food) => {
+                  const on = selectedFood?.id === food.id && selectedFood?.db_source === food.db_source;
+                  return (
+                    <button
+                      key={`${food.db_source}-${food.id}`}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setSelectedFood(food);
+                        setGrams(food.serving_size_g ?? 100);
+                      }}
+                      className="group flex w-full items-start gap-3 py-3 text-left"
+                    >
+                      <span aria-hidden="true" className={`mt-1 h-4 w-4 flex-none rounded-[4px] ${on ? "bg-hot" : "border-2 border-soft"}`} />
+                      <span className="min-w-0">
+                        <span className="block break-words group-hover:underline group-hover:underline-offset-4">{food.name}</span>
+                        <span className="block text-[15px] text-soft tnum">
+                          {food.brand && `${food.brand}, `}
+                          {food.db_source === "usda" ? "USDA" : "your own"}, in 100 g {food.calories} kcal, {food.protein}P {food.carbs}C {food.fat}F
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+                {query.length >= 2 && !searching && results.length === 0 && (
+                  <p className="py-4 text-soft">No results. Try a different search or create a custom food.</p>
+                )}
+              </div>
+            </div>
+
+            <div className={`min-w-0 ${selectedFood ? "" : "max-lg:hidden"}`}>
+              {picture}
+              {selectedFood && now && (
+                <section aria-label="The portion" className="mt-8">
+                  <h2 className="text-[22px] leading-tight">{selectedFood.name}</h2>
+                  <div className="my-5 flex items-end gap-6">
+                    <label className="flex flex-none items-center gap-2.5">
+                      <input
+                        type="number"
+                        aria-label="Grams"
+                        value={grams}
+                        onChange={(e) => setGrams(Math.max(1, parseInt(e.target.value) || 0))}
+                        className="field !w-24 text-center tnum"
+                      />
+                      g
+                    </label>
+                    <div className="flex-1 pb-4">
+                      <Slider name="Portion" shown="" min={10} max={500} step={5} value={grams} onChange={(e) => setGrams(parseInt(e.target.value))} />
+                    </div>
+                  </div>
+                  <Facts
+                    className="mb-7"
+                    facts={[
+                      { name: "Protein", value: now.protein, unit: "g" },
+                      { name: "Carbs", value: now.carbs, unit: "g" },
+                      { name: "Fat", value: now.fat, unit: "g" },
+                      { name: "Kcal", value: now.calories },
+                    ]}
+                  />
+                  {button(addTo, true, logFood)}
+                </section>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="max-w-[620px]">
+            <label>
+              Name
+              <input type="text" value={quickName} onChange={(e) => setQuickName(e.target.value)} placeholder="Protein bar" className="field mt-1.5" />
+            </label>
+            <div className="my-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {([
+                ["Calories", quickCal, setQuickCal, "200"],
+                ["Protein (g)", quickP, setQuickP, "20"],
+                ["Carbs (g)", quickC, setQuickC, "25"],
+                ["Fat (g)", quickF, setQuickF, "8"],
+              ] as const).map(([label, value, set, example]) => (
+                <label key={label}>
+                  {label}
+                  <input type="number" value={value} onChange={(e) => set(e.target.value)} placeholder={example} className="field mt-1.5 tnum" />
+                </label>
+              ))}
+            </div>
+            <p className="mb-5 text-soft">The name and the calories are needed, the rest is up to you.</p>
+            {button(addTo, Boolean(quickName && quickCal), logQuickAdd)}
+          </div>
+        )}
+      </div>
+
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-emerald-900/90 border border-emerald-700 text-emerald-200 px-4 py-2.5 rounded-xl text-sm shadow-lg">
+        <div role="status" className="toast">
           {toast}
         </div>
       )}

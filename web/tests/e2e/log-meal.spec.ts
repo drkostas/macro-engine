@@ -7,7 +7,7 @@ test("log a meal via recent suggestion", async ({ page }) => {
 
   // Find an empty slot that has "Recent" suggestions. Dinner or Pre-Sleep usually do.
   // Use count() instead of isVisible() to avoid hanging on invisible elements.
-  const recentSection = page.locator("text=Recent").first();
+  const recentSection = page.getByTestId("recent-meals").first();
   if ((await recentSection.count()) === 0) {
     test.skip(true, "No recent meals available in test data");
     return;
@@ -19,31 +19,16 @@ test("log a meal via recent suggestion", async ({ page }) => {
     return;
   }
 
-  // Count meals in that slot card before logging
-  const card = recentSection.locator("xpath=ancestor::div[contains(@class, 'rounded-2xl')][1]");
-  const beforeText = await card.textContent();
+  // The row of that meal before logging. It is found again by its slot, because "Recent" leaves the row.
+  const slot = await recentSection.locator("xpath=ancestor::div[starts-with(@data-testid, 'meal-')][1]").getAttribute("data-testid");
+  const row = page.getByTestId(slot!);
+  const beforeText = (await row.textContent()) ?? "";
+  await expect(row.getByTestId("logged-meal")).toHaveCount(0);
 
-  // Click the first recent meal button below "Recent" label
-  const recentButtons = card.locator('button[class*="bg-base/30"], button[class*="hover:bg-surface-elevated"]');
-  if ((await recentButtons.count()) === 0) {
-    test.skip(true, "No recent meal buttons found");
-    return;
-  }
-  const firstRecent = recentButtons.first();
-  const btnVisible = await firstRecent.isVisible({ timeout: 2000 }).catch(() => false);
-  if (!btnVisible) {
-    test.skip(true, "No recent meal buttons visible");
-    return;
-  }
+  const logged = page.waitForResponse((r) => r.url().includes("/api/nutrition/log-meal") && r.request().method() === "POST");
+  await row.getByTestId("recent-meal").first().click();
+  expect((await logged).ok()).toBe(true);
 
-  await firstRecent.click();
-
-  // After logging, the card should change (meal added or composer opens).
-  // Wait for the API response instead of a fixed timeout
-  await page.waitForResponse(
-    (r) => r.url().includes("/api/nutrition/") && r.status() < 500,
-    { timeout: 5000 },
-  ).catch(() => {});
-  const afterText = await card.textContent();
-  expect(afterText).not.toBe(beforeText);
+  await expect(row.getByTestId("logged-meal")).toHaveCount(1);
+  await expect(row).not.toHaveText(beforeText);
 });

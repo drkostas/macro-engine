@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { computeHooperScore, type HooperQuality } from "@/lib/subjective";
+import { Answer, Fold, Slider } from "./look/parts";
 
 type HooperKey = "fatigue" | "sleep" | "stress" | "soreness";
 
@@ -26,9 +27,9 @@ const LABELS: Record<HooperKey, string> = {
 };
 
 const QUALITY_META: Record<HooperQuality, { label: string; tone: string }> = {
-  good: { label: "Good", tone: "text-success bg-success/10 border-success/30" },
-  moderate: { label: "Moderate", tone: "text-warm bg-warm/10 border-warm/30" },
-  poor: { label: "Poor", tone: "text-danger bg-danger/10 border-danger/30" },
+  good: { label: "Good", tone: "text-green" },
+  moderate: { label: "Moderate", tone: "text-hot" },
+  poor: { label: "Poor", tone: "text-alarm" },
 };
 
 const DEFAULT_VALUES: HooperValues = { fatigue: 4, sleep: 4, stress: 4, soreness: 4 };
@@ -87,7 +88,7 @@ export function WellnessCard() {
         setToast({ tone: "error", text: b.error ?? "Failed to save" });
         return;
       }
-      setToast({ tone: "success", text: `Saved — ${qualityMeta.label.toLowerCase()}` });
+      setToast({ tone: "success", text: `Saved, ${qualityMeta.label.toLowerCase()}` });
       setSavedToday(true);
     } finally {
       setLoading(false);
@@ -95,76 +96,33 @@ export function WellnessCard() {
   }, [values, qualityMeta.label]);
 
   return (
-    <div data-testid="wellness-card" className="border border-border-glow rounded-lg bg-surface-elevated">
-      <button
-        type="button"
-        onClick={() => setExpanded((x) => !x)}
-        aria-expanded={expanded}
-        className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-text hover:bg-surface-hover rounded-lg transition-colors"
-      >
-        <span className="flex items-center gap-2">
-          Log morning check-in
-          {savedToday && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-success/15 text-success">
-              Logged
-            </span>
-          )}
-        </span>
-        <span className="text-text-muted">{expanded ? "−" : "+"}</span>
-      </button>
-      {expanded && (
-        <div className="px-3 pb-3 pt-1 border-t border-border-subtle space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] text-text-muted">
-              Rate each 1 (low/best) to 7 (high/worst)
-            </p>
-            <span
-              data-testid="wellness-quality-badge"
-              className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${qualityMeta.tone}`}
-            >
-              {qualityMeta.label} · {score.total}
-            </span>
-          </div>
+    <div data-testid="wellness-card">
+      <Fold title="Log morning check-in" aside={savedToday && <span className="text-green">Logged</span>} open={expanded} onToggle={() => setExpanded((x) => !x)}>
+        <p className="mb-5 flex flex-wrap justify-between gap-x-6">
+          <span className="text-soft">Rate each from 1 (best) to 7 (worst)</span>
+          <span data-testid="wellness-quality-badge" className={`font-[650] tnum ${qualityMeta.tone}`}>
+            {qualityMeta.label}, {score.total}
+          </span>
+        </p>
+        <div className="space-y-5">
           {(Object.keys(LABELS) as HooperKey[]).map((k) => (
-            <label key={k} className="block">
-              <div className="flex items-center justify-between mb-0.5">
-                <span className="text-[11px] text-text-secondary">{LABELS[k]}</span>
-                <span className="text-xs tnum text-text">{values[k]}</span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={7}
-                step={1}
-                value={values[k]}
-                aria-label={LABELS[k]}
-                onChange={(e) => setValues((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
-                className="w-full accent-teal"
-              />
-            </label>
+            <Slider
+              key={k}
+              name={LABELS[k]}
+              shown={values[k]}
+              min={1}
+              max={7}
+              step={1}
+              value={values[k]}
+              onChange={(e) => setValues((prev) => ({ ...prev, [k]: Number(e.target.value) }))}
+            />
           ))}
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={loading}
-            className="bg-teal text-base rounded-lg px-4 py-1.5 text-sm font-semibold disabled:opacity-50"
-          >
-            {loading ? "Submitting…" : savedToday ? "Update check-in" : "Submit check-in"}
-          </button>
-          {toast && (
-            <div
-              role="status"
-              className={`text-xs px-3 py-2 rounded-lg border ${
-                toast.tone === "success"
-                  ? "bg-success/10 border-success/30 text-success"
-                  : "bg-danger/10 border-danger/30 text-danger"
-              }`}
-            >
-              {toast.text}
-            </div>
-          )}
         </div>
-      )}
+        <button type="button" onClick={() => void save()} disabled={loading} className="btn mt-6">
+          {loading ? "Submitting…" : savedToday ? "Update check-in" : "Submit check-in"}
+        </button>
+        {toast && <Answer tone={toast.tone}>{toast.text}</Answer>}
+      </Fold>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   type Method,
   type Sex,
 } from "@/lib/body-comp";
+import { Answer } from "./look/parts";
 
 interface AnchorRow {
   id: number;
@@ -184,152 +185,93 @@ export function BodyCompEntry() {
 
   return (
     <div>
-      <h2 className="text-sm font-semibold text-text mb-2">Body composition</h2>
-      <p className="text-xs text-text-muted mb-3">
-        Log FFM anchors from DEXA, calipers, Navy tape, BIA, or NHANES. The most
-        recent anchor drives your current FFM estimate (no blending).
+      <p className="mb-6 max-w-[66ch] text-soft">
+        Log FFM anchors from DEXA, calipers, Navy tape, BIA, or NHANES. The most recent anchor drives your current FFM
+        estimate (no blending).
       </p>
 
       {staleBanner && (
-        <div
-          role="status"
-          data-testid="body-comp-stale-banner"
-          className={`mb-3 text-xs px-3 py-2 rounded-lg border ${
-            staleBanner.tone === "strong"
-              ? "bg-danger/10 border-danger/30 text-danger"
-              : "bg-warm/10 border-warm/30 text-warm"
-          }`}
-        >
+        <p role="status" data-testid="body-comp-stale-banner" className={`note mb-6 max-w-[66ch] ${staleBanner.tone === "strong" ? "alarm" : ""}`}>
           {staleBanner.text}
-        </div>
+        </p>
       )}
 
       {data?.current && (
-        <div className="mb-4 rounded-lg border border-teal bg-teal-bg px-3 py-2">
-          <p className="text-[10px] uppercase tracking-widest text-text-muted">Current anchor</p>
-          <p className="text-sm text-text mt-1">
-            {METHOD_LABEL[data.current.method]} · <span className="tnum">{data.current.ffm_kg.toFixed(1)} kg</span>
-            <span className="text-text-muted">
-              {" "}± {data.current.effective_sigma_kg.toFixed(1)} kg
-            </span>
+        <div className="mb-8">
+          <p className="text-[15px] text-soft">Current anchor</p>
+          <p className="big text-[26px]">
+            <span>{data.current.ffm_kg.toFixed(1)} kg</span>
+            <span className="text-soft"> ± {data.current.effective_sigma_kg.toFixed(1)}</span>
           </p>
-          <p className="text-[11px] text-text-muted mt-0.5">Logged {data.current.date}</p>
+          <p className="text-soft">
+            {METHOD_LABEL[data.current.method]}, logged {data.current.date}
+          </p>
         </div>
       )}
 
-      <div className="space-y-2 mb-4">
-        <label className="block text-[11px] text-text-muted">
+      <div className="grid max-w-[560px] gap-5 sm:grid-cols-2">
+        <label>
           Method
-          <select
-            value={method}
-            onChange={(e) => setMethod(e.target.value as Method)}
-            className="block mt-1 bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-          >
+          <select value={method} onChange={(e) => setMethod(e.target.value as Method)} className="field mt-1.5">
             {ALL_METHODS.filter((m) => m !== "nhanes").map((m) => (
               <option key={m} value={m}>{METHOD_LABEL[m]}</option>
             ))}
           </select>
         </label>
-      </div>
-
-      <div className="space-y-2 mb-4">
-        <label className="block text-[11px] text-text-muted">
+        <label>
           Measurement date
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="block mt-1 bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-          />
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="field mt-1.5" />
         </label>
-      </div>
 
-      {method === "navy" ? (
-        <div className="space-y-2 mb-4">
-          <div className="flex gap-2">
-            <label className="flex items-center gap-1 text-xs">
-              <input type="radio" checked={sex === "male"} onChange={() => setSex("male")} /> Male
-            </label>
-            <label className="flex items-center gap-1 text-xs">
-              <input type="radio" checked={sex === "female"} onChange={() => setSex("female")} /> Female
-            </label>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+        {method === "navy" ? (
+          <>
+            <div className="flex gap-7 sm:col-span-2">
+              <label className="flex min-h-[40px] items-center gap-2.5">
+                <input type="radio" checked={sex === "male"} onChange={() => setSex("male")} /> Male
+              </label>
+              <label className="flex min-h-[40px] items-center gap-2.5">
+                <input type="radio" checked={sex === "female"} onChange={() => setSex("female")} /> Female
+              </label>
+            </div>
             <InputCm label="Weight" unit="kg" value={weightKg} onChange={setWeightKg} />
             <InputCm label="Height" value={heightCm} onChange={setHeightCm} />
             <InputCm label="Neck" value={neckCm} onChange={setNeckCm} />
             <InputCm label="Waist" value={waistCm} onChange={setWaistCm} />
-            {sex === "female" && (
-              <InputCm label="Hip" value={hipCm} onChange={setHipCm} />
+            {sex === "female" && <InputCm label="Hip" value={hipCm} onChange={setHipCm} />}
+            {navyPreview != null && (
+              <p className="sm:col-span-2" data-testid="navy-preview">
+                Estimated FFM: <span className="font-[650] tnum">{navyPreview.toFixed(1)} kg</span>
+              </p>
             )}
-          </div>
-          {navyPreview != null && (
-            <p className="text-xs text-text-muted" data-testid="navy-preview">
-              Estimated FFM: <span className="text-text tnum">{navyPreview.toFixed(1)} kg</span>
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-2 mb-4">
-          <label className="block text-[11px] text-text-muted">
+          </>
+        ) : (
+          <label>
             FFM (kg)
-            <input
-              type="number"
-              step="0.1"
-              value={ffmDirect}
-              onChange={(e) => setFfmDirect(e.target.value)}
-              placeholder="e.g. 56.5"
-              className="block mt-1 w-32 bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-            />
+            <input type="number" step="0.1" value={ffmDirect} onChange={(e) => setFfmDirect(e.target.value)} placeholder="e.g. 56.5" className="field mt-1.5" />
           </label>
-        </div>
-      )}
+        )}
 
-      <div className="mb-3">
-        <input
-          type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Notes (optional)"
-          className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-xs text-text"
-        />
+        <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" aria-label="Notes" className="field sm:col-span-2" />
       </div>
 
-      <button
-        onClick={() => void submit()}
-        disabled={loading}
-        className="bg-teal text-base rounded-lg px-4 py-1.5 text-sm font-semibold disabled:opacity-50"
-      >
+      <button type="button" onClick={() => void submit()} disabled={loading} className="btn mt-6">
         {loading ? "Logging…" : "Log anchor"}
       </button>
 
-      {toast && (
-        <div
-          role="status"
-          className={`mt-3 text-xs px-3 py-2 rounded-lg border ${
-            toast.tone === "success"
-              ? "bg-success/10 border-success/30 text-success"
-              : "bg-danger/10 border-danger/30 text-danger"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
+      {toast && <Answer tone={toast.tone}>{toast.text}</Answer>}
 
       {data?.history && data.history.length > 1 && (
-        <div className="mt-5">
-          <p className="text-[11px] font-semibold text-warm uppercase tracking-wider mb-1">
-            History
-          </p>
-          <div className="space-y-1">
+        <div className="mt-10 max-w-[560px]">
+          <h3>History</h3>
+          <ul className="rows">
             {data.history.slice(1).map((a) => (
-              <div key={a.id} className="flex items-center text-xs text-text-muted">
-                <span className="w-24 tnum">{a.date}</span>
-                <span className="w-36">{METHOD_LABEL[a.method]}</span>
+              <li key={a.id} className="flex flex-wrap justify-between gap-x-5 py-2.5">
+                <span>{METHOD_LABEL[a.method]}</span>
                 <span className="tnum">{a.ffm_kg.toFixed(1)} ± {a.effective_sigma_kg.toFixed(1)} kg</span>
-              </div>
+                <span className="w-full text-[16px] text-soft tnum">{a.date}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
     </div>
@@ -345,15 +287,9 @@ function InputCm({
   unit?: string;
 }) {
   return (
-    <label className="block text-[11px] text-text-muted mb-0.5">
+    <label>
       {label} ({unit})
-      <input
-        type="number"
-        step="0.1"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="block mt-1 w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-      />
+      <input type="number" step="0.1" value={value} onChange={(e) => onChange(e.target.value)} className="field mt-1.5" />
     </label>
   );
 }

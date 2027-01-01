@@ -34,8 +34,8 @@ async function cleanupTestMeals() {
 
 /**
  * Wait until the row for variation `label` (e.g. "V2") is the active one in
- * the VariationStrip. The active row is the only one whose leading dot span
- * carries the `bg-teal` class (see components/variation-strip.tsx line 55).
+ * the VariationStrip. The active row is the only one that says so in
+ * `data-active` (see components/variation-strip.tsx).
  * This replaces fragile `waitForTimeout(200)` calls after row switches.
  */
 async function waitForActiveVariation(page: Page, label: string): Promise<Locator> {
@@ -43,7 +43,7 @@ async function waitForActiveVariation(page: Page, label: string): Promise<Locato
     .getByText(new RegExp(`^${label}$`))
     .first()
     .locator("xpath=ancestor::div[@role='button'][1]");
-  await expect(row.locator("span.bg-teal").first()).toBeVisible({ timeout: 5_000 });
+  await expect(row).toHaveAttribute("data-active", "true", { timeout: 5_000 });
   return row;
 }
 

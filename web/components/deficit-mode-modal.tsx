@@ -30,64 +30,32 @@ export function DeficitModeModal({ mode, onClose }: Props) {
   const copy = MODE_COPY[mode];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="deficit-mode-modal-title"
-      onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-surface border border-border-glow rounded-2xl p-5 space-y-4 shadow-2xl"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[10px] uppercase tracking-widest text-text-muted">
-              Deficit mode
-            </p>
-            <h2 id="deficit-mode-modal-title" className="text-lg font-semibold text-text mt-1">
-              {copy.label}
-            </h2>
-            <p className="text-xs text-text-secondary mt-1">{copy.tagline}</p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="w-8 h-8 rounded-lg text-text-muted hover:text-text hover:bg-surface-elevated flex items-center justify-center text-lg"
-          >
-            ×
+    <div role="dialog" aria-modal="true" aria-labelledby="deficit-mode-modal-title" onClick={onClose} className="veil">
+      <div onClick={(e) => e.stopPropagation()} className="sheet">
+        <div className="flex items-start justify-between gap-5">
+          <h2 id="deficit-mode-modal-title" className="part">
+            {copy.label}
+          </h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="link flex-none">
+            Close
           </button>
         </div>
+        <p className="mt-1 text-soft">{copy.tagline}</p>
+        <p className="mt-5">{copy.description}</p>
 
-        <p className="text-sm text-text leading-relaxed">{copy.description}</p>
+        <h3 className="mb-1.5 mt-6">Rules</h3>
+        <ul className="list-disc space-y-1 pl-5 marker:text-green">
+          {copy.rules.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
 
-        <div>
-          <p className="text-[11px] font-semibold text-warm uppercase tracking-wider mb-2">
-            Rules
-          </p>
-          <ul className="space-y-1.5">
-            {copy.rules.map((rule) => (
-              <li key={rule} className="text-sm text-text-secondary flex gap-2">
-                <span className="text-teal mt-0.5">•</span>
-                <span>{rule}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div>
-          <p className="text-[11px] font-semibold text-warm uppercase tracking-wider mb-2">
-            Research basis
-          </p>
-          <ul className="space-y-1">
-            {copy.citations.map((cite) => (
-              <li key={cite} className="text-xs text-text-muted">
-                {cite}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <h3 className="mb-1.5 mt-6">Research basis</h3>
+        <ul className="text-[16px] text-soft">
+          {copy.citations.map((cite) => (
+            <li key={cite}>{cite}</li>
+          ))}
+        </ul>
       </div>
     </div>
   );

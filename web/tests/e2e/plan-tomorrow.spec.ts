@@ -15,20 +15,25 @@ test.describe("Plan tomorrow", () => {
     await page.goto(`/dashboard?date=${tomorrowISO()}`);
     await page.waitForLoadState("networkidle");
 
-    // Scope to the Breakfast card. Its compose trigger is either "Log Breakfast"
+    // Scope to the Breakfast row. Its compose trigger is either "Log Breakfast"
     // (empty) or "+ Add more" (has items).
-    const breakfastCard = page.locator("text=Breakfast").locator("xpath=ancestor::div[contains(@class, 'rounded-2xl')][1]");
+    const breakfastCard = page.getByTestId("meal-breakfast");
     const triggerLog = breakfastCard.getByRole("button", { name: /Log Breakfast/ });
     const triggerAdd = breakfastCard.getByRole("button", { name: /\+ Add more/ });
     const trigger = (await triggerLog.isVisible().catch(() => false)) ? triggerLog : triggerAdd;
     await trigger.click();
 
-    const firstIng = breakfastCard.locator('button:has-text("Oats")').first();
+    // It opens the page of the meal.
+    const breakfastPage = page.getByTestId("meal-page-breakfast");
+    await expect(breakfastPage).toBeVisible();
+    await expect(page).toHaveURL(/meal=breakfast/);
+
+    const firstIng = breakfastPage.locator('button:has-text("Oats")').first();
     const hasIng = await firstIng.isVisible().catch(() => false);
     if (!hasIng) { test.skip(true, "No test ingredients"); return; }
     await firstIng.click();
 
-    const compose = breakfastCard.getByRole("button", { name: /Compose meal/ });
+    const compose = breakfastPage.getByRole("button", { name: /Compose meal/ });
     await expect(compose).toBeEnabled();
     await compose.click();
     // Wait for the compose action to complete via API response
@@ -37,7 +42,7 @@ test.describe("Plan tomorrow", () => {
       { timeout: 5000 },
     ).catch(() => {});
 
-    await expect(breakfastCard.getByRole("button", { name: /Plan Breakfast/ })).toBeVisible();
+    await expect(breakfastPage.getByRole("button", { name: /Plan Breakfast/ })).toBeVisible();
   });
 
   test("planned meals show as ghost and do not count toward eaten", async ({ page }) => {
@@ -62,9 +67,11 @@ test.describe("Plan tomorrow", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
 
-    // Ghost section should appear under Dinner with "Planned" label
-    await expect(page.getByText("📅 Planned").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: /Mark as eaten/ }).first()).toBeVisible();
+    // The planned meal stands in the Dinner row with the word "Planned"
+    const plannedDinner = page.getByTestId("meal-dinner").getByTestId("planned-meal").first();
+    await expect(plannedDinner).toBeVisible();
+    await expect(plannedDinner).toContainText("Planned");
+    await expect(plannedDinner.getByRole("button", { name: /Mark as eaten/ })).toBeVisible();
   });
 
   test("Mark as eaten converts planned meal to actual", async ({ page }) => {
@@ -86,11 +93,11 @@ test.describe("Plan tomorrow", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
 
-    // Find the Pre-Sleep card
-    const preSleepCard = page.locator("text=Pre-Sleep").locator("xpath=ancestor::div[contains(@class, 'rounded-2xl')][1]");
-    await expect(preSleepCard.getByText("📅 Planned")).toBeVisible();
+    // Find the Pre-Sleep row
+    const preSleepCard = page.getByTestId("meal-pre_sleep");
+    await expect(preSleepCard.getByTestId("planned-meal")).toBeVisible();
 
-    // Click "Mark as eaten" inside this card
+    // Click "Mark as eaten" inside this row
     const markEatenResponse = page.waitForResponse(
       (r) => r.url().includes("/api/nutrition/") && r.request().method() !== "GET",
       { timeout: 10_000 },
@@ -98,7 +105,7 @@ test.describe("Plan tomorrow", () => {
     await preSleepCard.getByRole("button", { name: /Mark as eaten/ }).click();
     await markEatenResponse;
 
-    // Planned ghost inside pre-sleep card should be gone
-    await expect(preSleepCard.getByText("📅 Planned")).not.toBeVisible({ timeout: 5000 });
+    // The planned meal inside the Pre-Sleep row should be gone
+    await expect(preSleepCard.getByTestId("planned-meal")).not.toBeVisible({ timeout: 5000 });
   });
 });

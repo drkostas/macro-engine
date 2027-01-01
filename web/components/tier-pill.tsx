@@ -18,7 +18,7 @@ const TIER_DESCRIPTION: Record<Tier, string> = {
 };
 
 /**
- * Compact "T2 · Aggressive" chip surfacing the user's current BF% tier and
+ * Short "T2 · Aggressive" words for the user's current BF% tier and
  * active deficit mode. Title attribute explains both for hover readers.
  */
 export function TierPill({ tier, mode }: Props) {
@@ -26,11 +26,7 @@ export function TierPill({ tier, mode }: Props) {
   const tooltip = `${TIER_DESCRIPTION[tier]} · ${modeLabel}`;
 
   return (
-    <span
-      title={tooltip}
-      data-testid={`tier-pill-${tier}-${mode}`}
-      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border-glow bg-surface-elevated text-[10px] font-semibold text-text-secondary uppercase tracking-wider"
-    >
+    <span title={tooltip} data-testid={`tier-pill-${tier}-${mode}`}>
       {tier} · {modeLabel}
     </span>
   );

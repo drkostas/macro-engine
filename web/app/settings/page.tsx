@@ -50,42 +50,43 @@ interface MilestoneEntry {
 // Module-level, not created inside the page's render: a component created during render is a new
 // type every render and loses its state (macro-engine#259, M5).
 function FieldRow({ label, tip, children }: { label: string; tip?: string; children: React.ReactNode }) {
-return (
-  <div className="flex items-center justify-between gap-3 py-3 border-b border-border last:border-0">
-    <div className="flex items-center min-w-0 flex-shrink">
-      <span className="text-sm text-text-secondary">{label}</span>
-      {tip && <InfoTip text={tip} />}
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+      <span className="flex items-center">
+        {label}
+        {tip && <InfoTip text={tip} />}
+      </span>
+      <span className="flex items-center gap-2.5">{children}</span>
     </div>
-    <div className="flex items-center gap-2 shrink-0">{children}</div>
-  </div>
-);
+  );
 }
 
 function NumberInput({
-  value, onChange, step = 1, min, max, unit, width = "w-20",
+  label, value, onChange, step = 1, min, max, unit,
 }: {
+  label: string;
   value: number | null;
   onChange: (v: number) => void;
   step?: number;
   min?: number;
   max?: number;
   unit?: string;
-  width?: string;
 }) {
-return (
-  <>
-    <input
-      type="number"
-      value={value ?? ""}
-      step={step}
-      min={min}
-      max={max}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className={`${width} bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text text-right focus:outline-none focus:border-teal-dim`}
-    />
-    {unit && <span className="text-xs text-text-muted w-8">{unit}</span>}
-  </>
-);
+  return (
+    <>
+      <input
+        type="number"
+        aria-label={label}
+        value={value ?? ""}
+        step={step}
+        min={min}
+        max={max}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="field !w-28 text-right tnum"
+      />
+      <span className="w-11 text-soft">{unit}</span>
+    </>
+  );
 }
 
 export default function SettingsPage() {
@@ -123,209 +124,146 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <main className="p-6 max-w-4xl mx-auto">
-        <div className="animate-pulse space-y-3">
-          <div className="h-8 bg-surface-elevated rounded w-48" />
-          <div className="h-64 bg-surface-elevated rounded-2xl" />
-        </div>
+      <main className="edge flex-1 pt-3 md:pt-9">
+        <h1 className="title">Settings</h1>
+        <p className="mt-3 text-soft">Loading…</p>
       </main>
     );
   }
 
   if (!profile) {
     return (
-      <main className="p-6 max-w-4xl mx-auto text-center mt-10">
-        <p className="text-text-muted">No profile yet.</p>
-        <Link href="/onboard" className="inline-block mt-4 bg-teal-dim text-white px-4 py-2 rounded-lg text-sm">
+      <main className="edge flex-1 pt-3 md:pt-9">
+        <h1 className="title">Settings</h1>
+        <p className="mb-7 mt-3">No profile yet.</p>
+        <Link href="/onboard" className="btn hot">
           Complete onboarding
         </Link>
       </main>
     );
   }
 
-  return (
-    <main className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-bold text-text">Settings</h1>
-      </div>
-
-      {/* Section tabs */}
-      <div className="flex gap-1 bg-surface-elevated rounded-lg p-0.5 overflow-x-auto">
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => setSection(s.id)}
-            className={`flex-1 py-2 px-3 text-xs font-medium rounded-md transition-colors whitespace-nowrap min-h-[40px] ${
-              section === s.id
-                ? "bg-surface-hover text-text"
-                : "text-text-secondary hover:text-text"
-            }`}
-          >
-            {s.label}
-          </button>
+  const field = (key: keyof Profile, label: string, tip: string | undefined, input: Omit<React.ComponentProps<typeof NumberInput>, "label" | "value" | "onChange">) => (
+    <FieldRow label={label} tip={tip}>
+      <NumberInput label={label} value={profile[key] as number | null} onChange={(v) => update(key, v)} {...input} />
+    </FieldRow>
+  );
+  const choice = (key: keyof Profile, label: string, tip: string | undefined, value: string, options: Array<[string, string]>) => (
+    <FieldRow label={label} tip={tip}>
+      <select aria-label={label} value={value} onChange={(e) => update(key, e.target.value)} className="field !w-[186px]">
+        {options.map(([v, words]) => (
+          <option key={v} value={v}>{words}</option>
         ))}
+      </select>
+    </FieldRow>
+  );
+
+  return (
+    <main className="flex flex-1 flex-col">
+      <div className="edge pb-8 pt-3 md:pt-9">
+        <h1 className="title">Settings</h1>
+        <div role="group" aria-label="Parts of the settings" className="-mx-6 mt-6 flex gap-2 overflow-x-auto px-6 pb-2 md:mx-0 md:flex-wrap md:px-0 md:pb-0">
+          {SECTIONS.map((s) => (
+            <button key={s.id} type="button" aria-pressed={section === s.id} onClick={() => setSection(s.id)} className="chip flex-none">
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="glass-elevated rounded-2xl p-4 md:p-5">
-        {section === "profile" && (
-          <div>
-            <h2 className="text-sm font-semibold text-text mb-2">Personal info</h2>
-            <FieldRow label="Weight" tip="Current bodyweight. Updates automatically when a new weigh-in is recorded.">
-              <NumberInput value={profile.weight_kg} step={0.1} min={30} max={300} unit="kg" onChange={(v) => update("weight_kg", v)} />
-            </FieldRow>
-            <FieldRow label="Height">
-              <NumberInput value={profile.height_cm} step={1} min={100} max={250} unit="cm" onChange={(v) => update("height_cm", v)} />
-            </FieldRow>
-            <FieldRow label="Age">
-              <NumberInput value={profile.age} step={1} min={10} max={120} unit="yrs" onChange={(v) => update("age", v)} />
-            </FieldRow>
-            <FieldRow label="Sex">
-              <select
-                value={profile.sex ?? ""}
-                onChange={(e) => update("sex", e.target.value)}
-                className="bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-              >
-                <option value="">-</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </select>
-            </FieldRow>
-            <FieldRow label="Current BF%" tip="Body fat percentage. Used with weight to compute lean mass and goal weight.">
-              <NumberInput value={profile.estimated_bf_pct} step={0.1} min={3} max={60} unit="%" onChange={(v) => update("estimated_bf_pct", v)} />
-            </FieldRow>
+      <div className="floor edge flex-1 pt-10">
+        <div className="max-w-[760px]">
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <h2 className="part">{SECTIONS.find((s) => s.id === section)?.label}</h2>
+            <p role="status" className={saving ? "text-soft" : "text-green"}>
+              {saving ? "Saving…" : saved ? "Saved" : ""}
+            </p>
           </div>
-        )}
 
-        {section === "mode" && <DeficitModeSelector />}
+          {section === "profile" && (
+            <div className="rows">
+              {field("weight_kg", "Weight", "Current bodyweight. Updates automatically when a new weigh-in is recorded.", { step: 0.1, min: 30, max: 300, unit: "kg" })}
+              {field("height_cm", "Height", undefined, { min: 100, max: 250, unit: "cm" })}
+              {field("age", "Age", undefined, { min: 10, max: 120, unit: "yrs" })}
+              {choice("sex", "Sex", undefined, profile.sex ?? "", [["", "-"], ["male", "Male"], ["female", "Female"]])}
+              {field("estimated_bf_pct", "Current BF%", "Body fat percentage. Used with weight to compute lean mass and goal weight.", { step: 0.1, min: 3, max: 60, unit: "%" })}
+            </div>
+          )}
 
-        {section === "body-comp" && <BodyCompEntry />}
+          {section === "mode" && <DeficitModeSelector />}
 
-        {section === "macros" && (
-          <div>
-            <h2 className="text-sm font-semibold text-text mb-2">Macro targets</h2>
-            <FieldRow label="Protein" tip="Grams of protein per kg of bodyweight. 2.0-2.4 g/kg is recommended for fat loss with training.">
-              <NumberInput value={profile.protein_g_per_kg} step={0.1} min={0.5} max={4} unit="g/kg" width="w-16" onChange={(v) => update("protein_g_per_kg", v)} />
-            </FieldRow>
-            <FieldRow label="Fat" tip="Minimum fat intake per kg of bodyweight. Carbs fill in the rest after protein and fat.">
-              <NumberInput value={profile.fat_g_per_kg} step={0.1} min={0.4} max={2.5} unit="g/kg" width="w-16" onChange={(v) => update("fat_g_per_kg", v)} />
-            </FieldRow>
-            <FieldRow label="Daily deficit" tip="Calories below maintenance. 500 = slow loss, 800 = aggressive loss. Auto-adjusts based on weight trend.">
-              <NumberInput value={profile.daily_deficit} step={50} min={0} max={1200} unit="kcal" onChange={(v) => update("daily_deficit", v)} />
-            </FieldRow>
-            <FieldRow label="TDEE estimate" tip="Total Daily Energy Expenditure fallback. Used when no Garmin BMR is available. Overridden by real data when available.">
-              <NumberInput value={profile.tdee_estimate} step={50} min={1000} max={5000} unit="kcal" onChange={(v) => update("tdee_estimate", v)} />
-            </FieldRow>
-          </div>
-        )}
+          {section === "body-comp" && <BodyCompEntry />}
 
-        {section === "goals" && (
-          <div>
-            <h2 className="text-sm font-semibold text-text mb-2">Weight & body comp goals</h2>
-            <FieldRow label="Goal" tip="Overall direction. Affects how aggressive the deficit is.">
-              <select
-                value={profile.goal ?? "lose"}
-                onChange={(e) => update("goal", e.target.value)}
-                className="bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-              >
-                <option value="lose">Lose fat</option>
-                <option value="maintain">Maintain</option>
-                <option value="gain">Gain muscle</option>
-              </select>
-            </FieldRow>
-            <FieldRow label="Target BF%" tip="Your goal body fat percentage. Combined with lean mass, this determines your target weight.">
-              <NumberInput value={profile.target_bf_pct} step={0.5} min={5} max={40} unit="%" onChange={(v) => update("target_bf_pct", v)} />
-            </FieldRow>
-            <FieldRow label="Target date" tip="When you want to reach the goal. Deficit auto-scales based on time remaining.">
-              <input
-                type="date"
-                value={profile.target_date ?? ""}
-                onChange={(e) => update("target_date", e.target.value)}
-                className="bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-              />
-            </FieldRow>
-          </div>
-        )}
+          {section === "macros" && (
+            <div className="rows">
+              {field("protein_g_per_kg", "Protein", "Grams of protein per kg of bodyweight. 2.0-2.4 g/kg is recommended for fat loss with training.", { step: 0.1, min: 0.5, max: 4, unit: "g/kg" })}
+              {field("fat_g_per_kg", "Fat", "Minimum fat intake per kg of bodyweight. Carbs fill in the rest after protein and fat.", { step: 0.1, min: 0.4, max: 2.5, unit: "g/kg" })}
+              {field("daily_deficit", "Daily deficit", "Calories below maintenance. 500 = slow loss, 800 = aggressive loss. Auto-adjusts based on weight trend.", { step: 50, min: 0, max: 1200, unit: "kcal" })}
+              {field("tdee_estimate", "TDEE estimate", "Total Daily Energy Expenditure fallback. Used when no Garmin BMR is available. Overridden by real data when available.", { step: 50, min: 1000, max: 5000, unit: "kcal" })}
+            </div>
+          )}
 
-        {section === "activity" && (
-          <div>
-            <h2 className="text-sm font-semibold text-text mb-2">Activity defaults</h2>
-            <FieldRow label="Daily step goal" tip="Expected daily steps. Used to estimate NEAT calories when actual Garmin data is not yet available for the day.">
-              <NumberInput value={profile.step_goal} step={500} min={0} max={30000} unit="" width="w-24" onChange={(v) => update("step_goal", v)} />
-            </FieldRow>
-            <FieldRow label="Activity level" tip="Baseline activity descriptor. Affects BMR multipliers when no Garmin data is available.">
-              <select
-                value={profile.activity_level ?? "active"}
-                onChange={(e) => update("activity_level" as keyof Profile, e.target.value)}
-                className="bg-surface-elevated border border-border-glow rounded-lg px-3 py-1.5 text-sm text-text"
-              >
-                <option value="sedentary">Sedentary</option>
-                <option value="light">Lightly active</option>
-                <option value="active">Active</option>
-                <option value="very_active">Very active</option>
-              </select>
-            </FieldRow>
-          </div>
-        )}
+          {section === "goals" && (
+            <div className="rows">
+              {choice("goal", "Goal", "Overall direction. Affects how aggressive the deficit is.", profile.goal ?? "lose", [["lose", "Lose fat"], ["maintain", "Maintain"], ["gain", "Gain muscle"]])}
+              {field("target_bf_pct", "Target BF%", "Your goal body fat percentage. Combined with lean mass, this determines your target weight.", { step: 0.5, min: 5, max: 40, unit: "%" })}
+              <FieldRow label="Target date" tip="When you want to reach the goal. Deficit auto-scales based on time remaining.">
+                <input type="date" aria-label="Target date" value={profile.target_date ?? ""} onChange={(e) => update("target_date", e.target.value)} className="field !w-[186px]" />
+              </FieldRow>
+            </div>
+          )}
 
-        {section === "context" && <NutritionContextSection />}
+          {section === "activity" && (
+            <div className="rows">
+              {field("step_goal", "Daily step goal", "Expected daily steps. Used to estimate NEAT calories when actual Garmin data is not yet available for the day.", { step: 500, min: 0, max: 30000, unit: "" })}
+              {choice("activity_level", "Activity level", "Baseline activity descriptor. Affects BMR multipliers when no Garmin data is available.", profile.activity_level ?? "active", [["sedentary", "Sedentary"], ["light", "Lightly active"], ["active", "Active"], ["very_active", "Very active"]])}
+            </div>
+          )}
 
-        {section === "reminders" && <NotificationsSettings />}
+          {section === "context" && <NutritionContextSection />}
 
-        {section === "milestones" && <MilestonesSection />}
+          {section === "reminders" && <NotificationsSettings />}
 
-        {section === "integrations" && (
-          <div>
-            <h2 className="text-sm font-semibold text-text mb-3">Connected services</h2>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between bg-base/50 rounded-lg p-3">
-                <div>
-                  <p className="text-sm text-text font-medium">Garmin Connect</p>
-                  <p className="text-[11px] text-text-muted mt-0.5">Steps, BMR, runs, heart rate, body metrics</p>
-                </div>
-                <Link href="/setup" className="text-xs bg-teal-dim hover:bg-teal text-white px-3 py-2 rounded-lg font-medium">
+          {section === "milestones" && <MilestonesSection />}
+
+          {section === "integrations" && (
+            <div className="rows">
+              <Service name="Garmin Connect" what="Steps, BMR, runs, heart rate, body metrics">
+                <Link href="/setup" className="ghost small">
                   Manage
                 </Link>
-              </div>
-              <div className="flex items-center justify-between bg-base/50 rounded-lg p-3 opacity-60">
-                <div>
-                  <p className="text-sm text-text font-medium">Hevy</p>
-                  <p className="text-[11px] text-text-muted mt-0.5">Gym workouts auto-synced via workout_enrichment</p>
-                </div>
-                <span className="text-[10px] text-success bg-teal-bg px-2 py-1 rounded-full">Active</span>
-              </div>
-              <div className="flex items-center justify-between bg-base/50 rounded-lg p-3 opacity-60">
-                <div>
-                  <p className="text-sm text-text font-medium">Strava</p>
-                  <p className="text-[11px] text-text-muted mt-0.5">Not yet supported</p>
-                </div>
-                <span className="text-[10px] text-text-muted">Coming soon</span>
-              </div>
+              </Service>
+              <Service name="Hevy" what="Gym workouts auto-synced via workout_enrichment">
+                <span className="text-green">Active</span>
+              </Service>
+              <Service name="Strava" what="Not yet supported">
+                <span className="text-soft">Coming soon</span>
+              </Service>
             </div>
+          )}
+
+          <div className="mt-14 border-t-[1.5px] border-line pt-7">
+            <h2 className="text-[22px]">Your data</h2>
+            <p className="mb-4 mt-1 text-soft">Everything you logged, in one file for a spreadsheet.</p>
+            <a href="/api/nutrition/export" download="macroengine-export.csv" className="ghost">
+              Export CSV
+            </a>
           </div>
-        )}
-
-        {saving && (
-          <p className="text-[10px] text-text-muted mt-3">Saving {saving}...</p>
-        )}
-        {saved && !saving && (
-          <p className="text-[10px] text-success mt-3">✓ {saved} saved</p>
-        )}
-      </div>
-
-      {/* Additional actions */}
-      <div className="glass-elevated rounded-2xl p-4 md:p-5">
-        <h2 className="text-sm font-semibold text-text mb-3">Data</h2>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href="/api/nutrition/export"
-            download="macroengine-export.csv"
-            className="text-xs bg-surface-elevated hover:bg-surface-hover text-text-secondary hover:text-text px-3 py-2 rounded-lg border border-border-glow transition-colors"
-          >
-            Export CSV
-          </a>
         </div>
       </div>
     </main>
+  );
+}
+
+function Service({ name, what, children }: { name: string; what: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-5 py-4">
+      <div>
+        <p className="font-[650]">{name}</p>
+        <p className="text-soft">{what}</p>
+      </div>
+      <div className="flex-none">{children}</div>
+    </div>
   );
 }
 
@@ -360,33 +298,33 @@ function NutritionContextSection() {
   useEffect(() => { refresh(); }, []);
 
   if (loading) {
-    return <p className="text-xs text-text-muted">Loading…</p>;
+    return <p className="text-soft">Loading…</p>;
   }
 
   return (
-    <div data-testid="nutrition-context-section" className="space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-text mb-2">
-          Injury
-          <InfoTip text="Protein target and EA floor adjust while active. Mark recovered when you return to normal training." />
-        </h2>
+    <div data-testid="nutrition-context-section" className="rows">
+      <Topic title="Injury" tip="Protein target and EA floor adjust while active. Mark recovered when you return to normal training.">
         <InjuryCard injury={injury} onChange={refresh} />
-      </div>
-      <div>
-        <h2 className="text-sm font-semibold text-text mb-2">
-          Race taper
-          <InfoTip text="Set a race date to shift carb targets through volume taper → glycogen loading → recovery." />
-        </h2>
+      </Topic>
+      <Topic title="Race taper" tip="Set a race date to shift carb targets through volume taper, glycogen loading and recovery.">
         <TaperCard taper={taper} onChange={refresh} />
-      </div>
-      <div>
-        <h2 className="text-sm font-semibold text-text mb-2">
-          Climate
-          <InfoTip text="Altitude adds iron + fluid + carbs. Heat drives sweat-rate fluid + sodium. Cold bumps calories." />
-        </h2>
+      </Topic>
+      <Topic title="Climate" tip="Altitude adds iron + fluid + carbs. Heat drives sweat-rate fluid + sodium. Cold bumps calories.">
         <ClimateCard climate={climate} onChange={refresh} />
-      </div>
+      </Topic>
     </div>
+  );
+}
+
+function Topic({ title, tip, children }: { title: string; tip: string; children: React.ReactNode }) {
+  return (
+    <section className="py-6">
+      <h3 className="mb-1 flex items-center text-[20px]">
+        {title}
+        <InfoTip text={tip} />
+      </h3>
+      {children}
+    </section>
   );
 }
 
@@ -401,7 +339,7 @@ function MilestonesSection() {
   }, []);
 
   if (items === null) {
-    return <p className="text-xs text-text-muted">Loading…</p>;
+    return <p className="text-soft">Loading…</p>;
   }
 
   const achieved = items.filter((m) => m.achieved);
@@ -409,41 +347,20 @@ function MilestonesSection() {
 
   return (
     <div>
-      <h2 className="text-sm font-semibold text-text mb-3">
-        Milestones
-        <span className="ml-2 text-[11px] text-text-muted font-normal">
-          {achieved.length} of {items.length} unlocked
-        </span>
-      </h2>
-      <div className="space-y-2">
-        {achieved.map((m) => (
-          <div
-            key={m.id}
-            className="flex items-center justify-between bg-warm/10 border border-warm/30 rounded-lg p-3"
-          >
-            <div className="flex items-center gap-2">
-              <span aria-hidden="true">🏆</span>
-              <span className="text-sm text-text">{m.label}</span>
-            </div>
-            {m.achieved_at && (
-              <span className="text-[10px] text-text-muted">
-                {new Date(m.achieved_at).toLocaleDateString()}
-              </span>
-            )}
-          </div>
+      <p className="mb-2 text-soft">
+        {achieved.length} of {items.length} unlocked
+      </p>
+      <ul className="rows">
+        {[...achieved, ...locked].map((m) => (
+          <li key={m.id} className="flex items-center justify-between gap-5 py-3">
+            <span className="flex items-center gap-3">
+              <span aria-hidden="true" className={`h-4 w-4 flex-none rounded-[4px] ${m.achieved ? "bg-green" : "border-2 border-soft"}`} />
+              <span className={m.achieved ? "font-[650]" : "text-soft"}>{m.label}</span>
+            </span>
+            {m.achieved && m.achieved_at && <span className="flex-none text-soft tnum">{new Date(m.achieved_at).toLocaleDateString()}</span>}
+          </li>
         ))}
-        {locked.map((m) => (
-          <div
-            key={m.id}
-            className="flex items-center justify-between bg-base/30 border border-border-subtle rounded-lg p-3 opacity-60"
-          >
-            <div className="flex items-center gap-2">
-              <span aria-hidden="true">🔒</span>
-              <span className="text-sm text-text-muted">{m.label}</span>
-            </div>
-          </div>
-        ))}
-      </div>
+      </ul>
     </div>
   );
 }

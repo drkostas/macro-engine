@@ -8,8 +8,8 @@ test.describe("Visual regression @visual", () => {
     // until two screenshots in a row match.
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
-    // Screenshot the Today card (second top-level child of main)
-    const hero = page.locator("main > div").nth(1);
+    // Screenshot the title and the sandwich
+    const hero = page.locator('[data-tour="hero"]');
     await expect(hero).toHaveScreenshot("dashboard-hero.png", {
       maxDiffPixelRatio: 0.02,
     });

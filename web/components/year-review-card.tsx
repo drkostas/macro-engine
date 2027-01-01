@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { YearReview } from "@/lib/year-review";
+import { Facts, Part } from "./look/parts";
 
 function deltaSign(n: number | null): string {
-  if (n === null) return "—";
+  if (n === null) return "–";
   if (n === 0) return "0";
   return (n > 0 ? "+" : "−") + Math.abs(n).toFixed(1);
 }
@@ -42,71 +43,36 @@ export function YearReviewCard() {
 
   if (loading || !data) {
     return (
-      <div
-        data-testid="year-review-card"
-        className="border border-border-glow rounded-lg bg-surface-elevated p-3"
-      >
-        <p className="text-xs font-semibold text-text">Year in review</p>
-        <p className="text-[11px] text-text-muted">Loading…</p>
-      </div>
+      <Part title="Year in review" data-testid="year-review-card">
+        <p className="text-soft">{loading ? "Loading…" : "Nothing to show yet."}</p>
+      </Part>
     );
   }
 
   return (
-    <div
+    <Part
+      title={
+        <span>
+          Year in review <span>{data.year}</span>
+        </span>
+      }
       data-testid="year-review-card"
-      className="border border-border-glow rounded-lg bg-surface-elevated p-3 space-y-3"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold text-text">
-            Year in review · <span className="text-teal">{data.year}</span>
-          </p>
-          <p className="text-[11px] text-text-muted tnum">
-            {data.daysClosed} / {data.totalDaysTracked} days closed
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={downloadJson}
-          className="text-[11px] font-semibold bg-surface-hover border border-border-subtle text-text rounded-lg px-3 py-1 hover:text-teal"
-        >
+      under={`${data.daysClosed} / ${data.totalDaysTracked} days closed`}
+      action={
+        <button type="button" onClick={downloadJson} className="ghost small">
           Download JSON
         </button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div className="bg-surface-hover rounded border border-border-subtle p-2">
-          <div className="text-[10px] uppercase tracking-wider text-text-faint">Weight</div>
-          <div className="text-sm font-semibold text-text tnum">
-            {deltaSign(data.weightDeltaKg)}
-            {data.weightDeltaKg !== null && (
-              <span className="text-[10px] text-text-muted"> kg</span>
-            )}
-          </div>
-        </div>
-        <div className="bg-surface-hover rounded border border-border-subtle p-2">
-          <div className="text-[10px] uppercase tracking-wider text-text-faint">Adherence</div>
-          <div className="text-sm font-semibold text-text tnum">
-            {data.overallAdherencePct}
-            <span className="text-[10px] text-text-muted">%</span>
-          </div>
-        </div>
-        <div className="bg-surface-hover rounded border border-border-subtle p-2">
-          <div className="text-[10px] uppercase tracking-wider text-text-faint">Best streak</div>
-          <div className="text-sm font-semibold text-text tnum">
-            {data.bestStreak}
-            <span className="text-[10px] text-text-muted"> days</span>
-          </div>
-        </div>
-        <div className="bg-surface-hover rounded border border-border-subtle p-2">
-          <div className="text-[10px] uppercase tracking-wider text-text-faint">Training</div>
-          <div className="text-sm font-semibold text-text tnum">
-            {data.trainingDaysTotal}
-            <span className="text-[10px] text-text-muted"> days</span>
-          </div>
-        </div>
-      </div>
-    </div>
+      }
+    >
+      <Facts
+        className="md:gap-x-14"
+        facts={[
+          { name: "Weight", value: deltaSign(data.weightDeltaKg), unit: data.weightDeltaKg !== null ? "kg" : undefined },
+          { name: "Adherence", value: data.overallAdherencePct, unit: "%" },
+          { name: "Best streak", value: data.bestStreak, unit: "days" },
+          { name: "Training", value: data.trainingDaysTotal, unit: "days" },
+        ]}
+      />
+    </Part>
   );
 }

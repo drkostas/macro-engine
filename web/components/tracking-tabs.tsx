@@ -4,6 +4,7 @@ import { useState } from "react";
 import { WeeklyWrapupCard } from "./weekly-wrapup-card";
 import { ProgressionCard } from "./progression-card";
 import { YearReviewCard } from "./year-review-card";
+import { Choice } from "./look/parts";
 
 type TabKey = "week" | "progress" | "year";
 
@@ -17,28 +18,9 @@ export function TrackingTabs() {
   const [active, setActive] = useState<TabKey>("week");
 
   return (
-    <div data-testid="tracking-tabs" className="space-y-2">
-      <div className="flex gap-1">
-        {TABS.map((t) => {
-          const isActive = t.key === active;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setActive(t.key)}
-              data-active={isActive ? "true" : "false"}
-              className={`flex-1 text-[11px] font-semibold rounded px-2 py-1 border transition-colors ${
-                isActive
-                  ? "bg-teal-bg text-teal border-teal"
-                  : "bg-surface-hover text-text-muted border-border-subtle hover:text-text"
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-      <div>
+    <div data-testid="tracking-tabs">
+      <Choice name="How far to look back" options={TABS} value={active} onChange={setActive} />
+      <div className="pt-7">
         {active === "week" && <WeeklyWrapupCard />}
         {active === "progress" && <ProgressionCard />}
         {active === "year" && <YearReviewCard />}
