@@ -108,7 +108,7 @@ export function Field({ label, bare = false, style, ...rest }: ComponentProps<ty
         onBlur={() => setHere(false)}
         {...rest}
         style={[
-          { minHeight: 46, borderRadius: 10, borderWidth: 2, outlineWidth: 0, borderColor: here ? colours.hot : colours.line, backgroundColor: colours.raised, paddingHorizontal: 14, paddingVertical: 8, fontFamily: PLAIN, fontSize: 17, color: colours.on, fontVariant: ["tabular-nums"] },
+          { minHeight: 46, borderRadius: 10, borderWidth: 2, outlineStyle: "solid", outlineWidth: 0, borderColor: here ? colours.hot : colours.line, backgroundColor: colours.raised, paddingHorizontal: 14, paddingVertical: 8, fontFamily: PLAIN, fontSize: 17, color: colours.on, fontVariant: ["tabular-nums"] },
           style,
         ]}
       />
