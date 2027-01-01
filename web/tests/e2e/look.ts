@@ -41,7 +41,8 @@ const words = (page: Page): Promise<Word[]> =>
       return [r, g, b, a / 255];
     };
     const found: Array<{ text: string; ink: [number, number, number, number]; box: [number, number, number, number] }> = [];
-    const walk = document.createTreeWalker(document.querySelector("dialog[open], [aria-modal=true]") ?? document.body, NodeFilter.SHOW_TEXT);
+    const over = document.querySelector("dialog[open], [aria-modal=true]");
+    const walk = document.createTreeWalker(over ?? document.body, NodeFilter.SHOW_TEXT);
     for (let node = walk.nextNode(); node; node = walk.nextNode()) {
       const text = (node.textContent ?? "").trim();
       const el = node.parentElement;
@@ -66,7 +67,7 @@ const words = (page: Page): Promise<Word[]> =>
         const [x, y] = [Math.max(r.left, left, 0), Math.max(r.top, top)];
         const [w, h] = [Math.min(r.right, right) - x, Math.min(r.bottom, bottom) - y];
         // A word without any colour is not there to be read, such as the name of a button that covers a whole line.
-        if (ink[3] > 0 && w > 2 && h > 4) found.push({ text: text.replace(/\s+/g, " ").slice(0, 40), ink, box: [x + scrollX, y + scrollY, w, h] });
+        if (ink[3] > 0 && w > 2 && h > 4) found.push({ text: text.replace(/\s+/g, " ").slice(0, 40), ink, box: [x + (over ? 0 : scrollX), y + (over ? 0 : scrollY), w, h] });
       }
     }
     return found;
@@ -80,10 +81,14 @@ const words = (page: Page): Promise<Word[]> =>
  * tenth of its area is already hard to read.
  */
 export async function faintWords(page: Page): Promise<string[]> {
+  // What lies over the page stands on the screen and not on the page.
+  const over = (await page.locator("dialog[open], [aria-modal=true]").count()) > 0;
+  if (!over) await page.evaluate(() => window.scrollTo(0, 0));
   // A bar that stays at the edge of the screen covers words only until somebody scrolls. In its own place it covers none.
   const loose = await page.addStyleTag({ content: "[data-loose] { position: relative !important; inset: auto !important }" });
   await page.evaluate(() => {
-    for (const el of Array.from(document.querySelectorAll("body *:not(dialog)"))) {
+    if (document.querySelector("dialog[open], [aria-modal=true]")) return;
+    for (const el of Array.from(document.querySelectorAll("body *"))) {
       if (["fixed", "sticky"].includes(getComputedStyle(el).position)) el.setAttribute("data-loose", "");
     }
   });
@@ -92,7 +97,7 @@ export async function faintWords(page: Page): Promise<string[]> {
     content: `*, *::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; transition: none !important }
       svg text, svg tspan { fill: transparent !important; stroke: transparent !important }`,
   });
-  const picture = await page.screenshot({ fullPage: true, scale: "css", caret: "hide" });
+  const picture = await page.screenshot({ fullPage: !over, scale: "css", caret: "hide" });
   for (const style of [without, loose]) await style.evaluate((el) => (el as Element).remove());
   // A page of its own reads the picture, so no rule of the app about pictures can get in its way.
   const reader = await page.context().newPage();

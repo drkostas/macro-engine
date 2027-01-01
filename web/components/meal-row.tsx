@@ -59,7 +59,7 @@ export function MealRow({
   const sum = (key: "calories" | "protein") => meals.reduce((n, m) => n + (m[key] ?? 0), 0);
 
   return (
-    <div data-testid={`meal-${slot}`} className="grid gap-x-10 gap-y-3 py-6 md:grid-cols-[230px_minmax(0,1fr)_auto]">
+    <div data-testid={`meal-${slot}`} className="grid gap-x-10 gap-y-3 py-6 md:grid-cols-[200px_minmax(0,1fr)_230px]">
       <div>
         <h3 className="flex items-center gap-2.5 text-[22px] leading-tight">
           <span

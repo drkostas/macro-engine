@@ -136,7 +136,7 @@ export function NotificationsSettings() {
               value={r.time}
               onChange={(e) => updateTime(r.id, e.target.value)}
               disabled={!r.enabled || permission !== "granted"}
-              className="field !w-[132px]"
+              className="field !w-[152px]"
             />
           </div>
         ))}

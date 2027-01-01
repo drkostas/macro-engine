@@ -84,7 +84,7 @@ function NumberInput({
         onChange={(e) => onChange(Number(e.target.value))}
         className="field !w-28 text-right tnum"
       />
-      <span className="w-11 text-soft">{unit}</span>
+      {unit && <span className="w-11 text-soft">{unit}</span>}
     </>
   );
 }

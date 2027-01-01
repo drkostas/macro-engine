@@ -116,7 +116,7 @@ export function CompositionView({
                 const val = parseFloat(e.target.value) || 0;
                 handleInputChange(current.ingredient.id, Math.max(5, counted ? countToGrams(current.ingredient, val) : val));
               }}
-              style={{ width: `${Math.max(2, String(amount).length) * 0.62 + 0.15}em` }}
+              style={{ width: `${Math.max(2, String(amount).length) * 0.58 + 0.04}em` }}
               className="big appearance-none border-b-2 border-line bg-transparent text-[32px] focus:border-hot focus:outline-none [&::-webkit-inner-spin-button]:hidden"
             />
             <span className="big text-[32px]">{counted ? current.ingredient.unit : "g"}</span>
@@ -165,7 +165,7 @@ export function CompositionView({
         })}
       </ul>
 
-      <div className="mt-7 flex flex-wrap gap-x-10 gap-y-5">
+      <div className="mt-7 flex flex-wrap items-end gap-x-10 gap-y-5">
         <div>
           <p className="mb-2 flex items-center gap-1 text-[15px] text-soft">
             One food changes

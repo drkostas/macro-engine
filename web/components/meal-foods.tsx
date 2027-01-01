@@ -154,7 +154,7 @@ export function LoggedMeals({
                 <li key={key + i} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 py-1.5">
                   <span className="min-w-0 flex-1 basis-[170px] break-words">
                     {foodName(food)}
-                    {!editing && grams > 0 && <span className="text-soft tnum"> {grams} g</span>}
+                    {!editing && grams > 0 && <span className="whitespace-nowrap text-soft tnum"> {grams} g</span>}
                   </span>
                   {editing ? (
                     <span className="flex items-center gap-2">

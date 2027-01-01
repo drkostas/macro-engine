@@ -149,9 +149,9 @@ export function WeightChart() {
   // X-axis labels
   const xLabelInterval = Math.max(1, Math.ceil(totalPoints / (wide ? 8 : 3)));
   const shortDate = (d: string) => {
-    const dateStr = d.includes("T") ? d : d + "T12:00:00";
-    const dt = new Date(dateStr);
-    if (isNaN(dt.getTime())) return d.substring(0, 10);
+    // A day comes as "2026-04-14", or in words as "Tue Apr 14 2026".
+    const dt = /^\d{4}-/.test(d) ? new Date(`${d.slice(0, 10)}T12:00:00`) : new Date(d.slice(0, 15));
+    if (isNaN(dt.getTime())) return "";
     return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
@@ -226,13 +226,13 @@ export function WeightChart() {
 
         {/* What was measured */}
         {hasBf && bfPath && <path d={bfPath} fill="none" stroke="var(--soft)" strokeWidth={2.5} strokeLinejoin="round" />}
-        {showWeight && trend.map((t, i) => <circle key={t.date} cx={xScale(i)} cy={yWeight(t.weight)} r={wide ? 4 : 2.6} fill="var(--bread)" />)}
+        {showWeight && trend.map((t, i) => <circle key={i} cx={xScale(i)} cy={yWeight(t.weight)} r={wide ? 4 : 2.6} fill="var(--bread)" />)}
         {showWeight && avgPath && <path d={avgPath} fill="none" stroke="var(--green)" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
 
         {allDates.map((d, i) =>
           dated[i] ? (
             <text
-              key={`x-${d}`}
+              key={i}
               x={xScale(i)}
               y={H - 8}
               textAnchor={i === 0 ? "start" : i === shown - 1 ? "end" : "middle"}

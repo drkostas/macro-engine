@@ -133,6 +133,8 @@ const LOOKS: Look[] = [
 ];
 
 test.describe("Pictures @pictures", () => {
+  // A service worker would answer before a route of a test can.
+  test.use({ serviceWorkers: "block" });
   test.beforeAll(() => mkdirSync(OUT, { recursive: true }));
 
   for (const { size, width, height } of SCREENS) {
@@ -149,6 +151,8 @@ test.describe("Pictures @pictures", () => {
         await page.waitForLoadState("networkidle");
         await look.act?.(page, size);
         await page.waitForLoadState("networkidle");
+        await expect(page.getByText(/^Loading/).locator("visible=true")).toHaveCount(0);
+        if (!look.screen) await page.evaluate(() => window.scrollTo(0, 0));
         // The button of the development server is no part of the page.
         await page.addStyleTag({ content: "nextjs-portal { display: none !important } * { transition: none !important }" });
         await page.evaluate(() => document.fonts.ready);

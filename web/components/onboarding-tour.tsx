@@ -149,7 +149,7 @@ export function OnboardingTour() {
   }
 
   return (
-    <div className="fixed inset-0 z-[100]" role="dialog" aria-label="Onboarding tour">
+    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label="Onboarding tour">
       <div className={`absolute inset-0 ${rect ? "" : "bg-[rgb(18_4_24/0.72)]"}`} onClick={next} />
 
       {/* Everything but the target is darker */}

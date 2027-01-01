@@ -47,7 +47,7 @@ export function Facts({ facts, className = "", ...rest }: { facts: Fact[]; class
           <dt className="text-[15px] text-soft">{f.name}</dt>
           <dd className="big text-[22px]">
             {f.value}
-            {f.unit && <span className="text-[16px] font-[500]"> {f.unit}</span>}
+            {f.unit && <span className="ml-[0.3em] text-[16px] font-[500]">{f.unit}</span>}
           </dd>
           {f.under && <dd className="text-[15px] text-soft tnum">{f.under}</dd>}
         </div>

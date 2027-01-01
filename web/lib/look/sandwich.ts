@@ -29,8 +29,8 @@ export interface Size {
   letters: number;
 }
 
-export const PHONE: Size = { bread: 306, out: 9, gap: 4, bottom: 40, top: 66, least: 25, room: 270, waves: 9, letters: 14.5 };
-export const WIDE: Size = { bread: 560, out: 16, gap: 6, bottom: 54, top: 92, least: 30, room: 300, waves: 13, letters: 19 };
+export const PHONE: Size = { bread: 306, out: 9, gap: 4, bottom: 40, top: 66, least: 27, room: 270, waves: 9, letters: 14.5 };
+export const WIDE: Size = { bread: 560, out: 16, gap: 6, bottom: 54, top: 92, least: 34, room: 300, waves: 13, letters: 19 };
 
 /** Room at the sides for the line around a layer that was not eaten yet. */
 const MARGIN = 2;
@@ -96,13 +96,14 @@ export function outline(shape: Shape, x: number, top: number, h: number, size: S
   switch (shape) {
     case "lettuce": {
       const s = full / waves;
-      const deep = Math.min(h * 0.22, 20);
+      // A low leaf has shallow waves, or they run into its name.
+      const deep = Math.min(h * 0.22, 20, Math.max(4, h - size.letters * 1.5));
       const leaf = Array.from({ length: waves }, () => `q${r(-s / 2)},${r(deep * 2)} ${r(-s)},0`).join("");
       return { d: `M${r(left)},${r(top)}h${r(full)}V${r(end - deep)}${leaf}Z`, name: top + (h - deep * 0.6) / 2 };
     }
     case "waves": {
       const s = full / waves;
-      const high = Math.min(h * 0.22, 12);
+      const high = Math.min(h * 0.22, 12, Math.max(4, h - size.letters * 1.5));
       const hills = Array.from({ length: waves }, () => `q${r(-s / 2)},${r(-high * 2)} ${r(-s)},0`).join("");
       return { d: `M${r(left)},${r(end)}h${r(full)}V${r(top + high)}${hills}Z`, name: top + (h + high * 0.6) / 2 };
     }

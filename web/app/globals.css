@@ -221,9 +221,13 @@ button:disabled {
   background: var(--green);
   color: var(--ink);
 }
-:is(.btn, .ghost, .chip, .link, .round):disabled {
+:is(.ghost, .chip, .link, .round):disabled {
   opacity: 0.5;
   text-decoration: none;
+}
+.btn:disabled {
+  background: var(--line);
+  color: var(--on);
 }
 .link {
   min-height: 40px;

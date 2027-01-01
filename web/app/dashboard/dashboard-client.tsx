@@ -538,9 +538,11 @@ function DashboardInner() {
               />
             </div>
             {nextLayer && (
-              <button type="button" onClick={() => openMeal(nextLayer.slot)} className="btn hot mt-6 max-md:hidden">
-                Log {nextLayer.name}
-              </button>
+              <div className="mt-6 max-md:hidden">
+                <button type="button" onClick={() => openMeal(nextLayer.slot)} className="btn hot">
+                  Log {nextLayer.name}
+                </button>
+              </div>
             )}
           </div>
           <div className="pt-5 md:pt-8">
@@ -643,7 +645,7 @@ function DashboardInner() {
           <Part
             title={
               <>
-                Your body and your training
+                Body and training
                 <InfoTip text="Your daily macro targets adapt based on weight, training day type, and activity selection. Carbs adjust by training intensity." />
               </>
             }
