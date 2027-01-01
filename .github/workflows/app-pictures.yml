@@ -1,7 +1,8 @@
 name: app-pictures
 
-# Keeps a picture of every screen of the Android app with example data. It takes about half an hour, so
-# it runs only when the app changes, and by hand.
+# Keeps a picture of every screen of the app with example data. The pictures of the browser are there
+# after a few minutes and show every state of a page. Those of the Android app take about half an hour and
+# show what only a phone has. Both run only when the app changes, and by hand.
 on:
   pull_request:
     paths:
@@ -18,6 +19,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  browser:
+    name: Pictures of the app in a browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: universal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Node 24 reads the TypeScript example data without a build step.
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: universal/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install chromium --with-deps
+      - name: Make the web version
+        env:
+          # The script answers at this address itself, so no server runs.
+          EXPO_PUBLIC_API_URL: http://localhost:8081
+        run: npx expo export --platform web
+      - run: node scripts/web-pictures.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: app-web-pictures
+          path: universal/pictures
+          retention-days: 7
+
   android:
     name: Pictures of the Android app
     runs-on: ubuntu-latest

@@ -8,8 +8,10 @@ import { NextRequest } from "next/server";
  * gap (#379). So every name in the example data has to be in what the server really sends.
  */
 type Row = Record<string, unknown>;
-const TABLES: Array<[string, Row]> = [
-  ["FROM nutrition_profile", { id: 1, weight_kg: 78, height_cm: 180, age: 34, sex: "female", goal: "lose_fat", activity_level: "active", daily_deficit: 450, estimated_bf_pct: 21, target_bf_pct: 18, step_goal: 10000, tdee_estimate: 2600 }],
+const meal = (meal_slot: string) => ({ id: 1, meal_slot, calories: 538, protein: 41, carbs: 52, fat: 18, fiber: 7, source: "macro_engine", items: [{ name: "Oats", grams: 70 }], logged_at: "2026-07-16T08:00:00Z" });
+const TABLES: Array<[string, ...Row[]]> = [
+  ["(planned IS NULL OR planned = false)", meal("breakfast"), meal("lunch")],
+  ["FROM nutrition_profile", { id: 1, weight_kg: 78, height_cm: 180, age: 34, sex: "female", goal: "lose", activity_level: "active", daily_deficit: 450, protein_g_per_kg: 2.1, fat_g_per_kg: 0.8, estimated_bf_pct: 21, target_bf_pct: 18, step_goal: 10000, tdee_estimate: 2600 }],
   ["DATE_TRUNC('week', date)::date AS week_start,\n        COUNT(*) FILTER", { week_start: "2026-07-13", days_closed: 4, avg_calories: 2087, avg_target: 2140, avg_actual_deficit: 396, avg_goal_deficit: 450, days_hit_deficit: 3, training_days: 2 }],
   ["AVG(weight_kg) AS avg_weight", { week_start: "2026-07-13", avg_weight: 78, weigh_ins: 5 }],
   ["FROM analytics_weight_trend", { date: "2026-07-16", weight_kg: 78, avg_7d: 78.3 }],
@@ -20,7 +22,7 @@ const TABLES: Array<[string, Row]> = [
 vi.mock("@/lib/db", () => ({
   getDb: () => async (parts: TemplateStringsArray) => {
     const row = TABLES.find(([words]) => parts.join("?").includes(words));
-    return row ? [row[1]] : [];
+    return row ? row.slice(1) : [];
   },
 }));
 

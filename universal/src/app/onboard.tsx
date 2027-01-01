@@ -1,123 +1,61 @@
-import { useState } from "react";
-import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Text, Card, Input, Button, Pill, PillGroup } from "soma-style";
+import { useState } from "react";
+import { View } from "react-native";
 import { saveOnboard } from "../lib/api";
+import { firstProfile, type FirstSteps } from "../lib/profile";
+import { Page } from "../look/page";
+import { Button, Choice, Field, Note, Part } from "../look/parts";
+import { Words } from "../look/words";
 
-const GOAL_MAP: Record<string, string> = { "Lose Fat": "lose_fat", Maintain: "maintain", "Build Muscle": "build_muscle" };
-
-/**
- * "Set Up Your Profile" — the macro-engine onboarding / nutrition-profile screen,
- * rebuilt on the universal soma-style component library (web + native).
- */
+/** The first steps: who somebody is and what they want, from which the targets are worked out. */
 export default function OnboardScreen() {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
-  const [sex, setSex] = useState<"Male" | "Female">("Male");
-  const [activity, setActivity] = useState("Active");
-  const [goal, setGoal] = useState("Lose Fat");
-  const [deficit, setDeficit] = useState("500");
-  const [weight, setWeight] = useState("80");
-  const [height, setHeight] = useState("177");
-  const [age, setAge] = useState("30");
-  const [bf, setBf] = useState("15");
-  const [steps, setSteps] = useState("10000");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [steps, setSteps] = useState<FirstSteps>({ weight: "80", height: "177", age: "30", sex: "male", activity: "active", goal: "lose", deficit: "500", targetBf: "15", steps: "10000" });
+  const set = <K extends keyof FirstSteps>(key: K) => (value: FirstSteps[K]) => setSteps((s) => ({ ...s, [key]: value }));
+  const field = (key: "weight" | "height" | "age" | "targetBf" | "steps", label: string) => (
+    <Field label={label} value={steps[key]} onChangeText={set(key)} keyboardType="numeric" />
+  );
 
-  async function onSubmit() {
+  async function save() {
+    const profile = firstProfile(steps);
+    if (!profile) return setProblem("A number is missing. Every field needs one.");
     setSaving(true);
-    const ok = await saveOnboard({
-      weight_kg: Number(weight),
-      height_cm: Number(height),
-      age: Number(age),
-      sex: sex.toLowerCase(),
-      goal: GOAL_MAP[goal] ?? "lose_fat",
-      daily_deficit: Number(deficit),
-      estimated_bf_pct: Number(bf),
-      target_bf_pct: Number(bf),
-      step_goal: Number(steps),
-      activity_level: activity.toLowerCase().replace(" ", "_"),
-    });
+    setProblem(null);
+    const ok = await saveOnboard(profile);
     setSaving(false);
     if (ok) router.replace("/dashboard");
+    else setProblem("Your profile was not saved. Please try again.");
   }
 
   return (
-    <SafeAreaView edges={["top"]} className="flex-1 bg-base">
-      <ScrollView className="flex-1 bg-base" contentContainerClassName="items-center px-5 py-10">
-        <View className="w-full max-w-xl gap-6">
-          <View className="gap-1">
-            <Text variant="headline">Set Up Your Profile</Text>
-            <Text variant="body" className="text-text-secondary">
-              We&apos;ll calculate your targets from this info.
-            </Text>
+    <Page title="Set Up Your Profile" head={<Words className="mt-2.5">Your targets are worked out from this, and you can change all of it later.</Words>}>
+      <View className="gap-12 px-6 pb-14 pt-9">
+        <Part title="Body">
+          <View className="gap-6">
+            <View className="flex-row items-end gap-3">
+              {field("weight", "Weight (kg)")}
+              {field("height", "Height (cm)")}
+              {field("age", "Age")}
+            </View>
+            <Choice name="Sex" options={[["male", "Male"], ["female", "Female"]]} value={steps.sex} onChange={set("sex")} />
+            <Choice name="Activity level" options={[["sedentary", "Sedentary"], ["light", "Light"], ["active", "Active"], ["very_active", "Very active"]]} value={steps.activity} onChange={set("activity")} />
           </View>
-
-          {/* Body */}
-          <Card className="gap-4">
-            <Text variant="title">Body</Text>
-            <View className="flex-row gap-3">
-              <Field label="Weight (kg)" value={weight} onChangeText={setWeight} />
-              <Field label="Height (cm)" value={height} onChangeText={setHeight} />
-              <Field label="Age" value={age} onChangeText={setAge} />
-            </View>
-            <PillGroup>
-              {(["Male", "Female"] as const).map((s) => (
-                <Pill key={s} label={s} active={sex === s} onPress={() => setSex(s)} className="flex-1" />
-              ))}
-            </PillGroup>
-            <View className="gap-1.5">
-              <Text variant="eyebrow">Activity level</Text>
-              <PillGroup>
-                {["Sedentary", "Light", "Active", "Very Active"].map((a) => (
-                  <Pill key={a} label={a} active={activity === a} onPress={() => setActivity(a)} />
-                ))}
-              </PillGroup>
-            </View>
-          </Card>
-
-          {/* Goal */}
-          <Card className="gap-4">
-            <Text variant="title">Goal</Text>
-            <PillGroup>
-              {["Lose Fat", "Maintain", "Build Muscle"].map((g) => (
-                <Pill key={g} label={g} tone="warm" active={goal === g} onPress={() => setGoal(g)} className="flex-1" />
-              ))}
-            </PillGroup>
-            <View className="gap-1.5">
-              <Text variant="eyebrow">Daily deficit (kcal)</Text>
-              <PillGroup>
-                {["300", "500", "800"].map((d) => (
-                  <Pill key={d} label={d} active={deficit === d} onPress={() => setDeficit(d)} className="flex-1" />
-                ))}
-              </PillGroup>
-            </View>
-            <Field label="Target body fat %" value={bf} onChangeText={setBf} full />
-            <Field label="Daily step goal" value={steps} onChangeText={setSteps} full />
-          </Card>
-
-          <Button label={saving ? "Saving…" : "Calculate My Targets"} variant="primary" size="lg" disabled={saving} onPress={onSubmit} />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChangeText,
-  full,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (v: string) => void;
-  full?: boolean;
-}) {
-  return (
-    <View className={`gap-1.5 ${full ? "w-full" : "flex-1"}`}>
-      <Text variant="micro">{label}</Text>
-      <Input value={value} onChangeText={onChangeText} keyboardType="numeric" />
-    </View>
+        </Part>
+        <Part title="Goal">
+          <View className="gap-6">
+            <Choice name="What you want" options={[["lose", "Lose fat"], ["maintain", "Maintain"], ["gain", "Build muscle"]]} value={steps.goal} onChange={set("goal")} />
+            {steps.goal === "maintain" ? null : (
+              <Choice name={`Daily ${steps.goal === "lose" ? "deficit" : "surplus"} (kcal)`} options={[["300", "300"], ["500", "500"], ["800", "800"]]} value={steps.deficit} onChange={set("deficit")} />
+            )}
+            <View className="flex-row">{field("targetBf", "Target body fat %")}</View>
+            <View className="flex-row">{field("steps", "Daily step goal")}</View>
+          </View>
+        </Part>
+        {problem ? <Note tone="alarm">{problem}</Note> : null}
+        <Button wide kind="hot" label={saving ? "Saving..." : "Calculate My Targets"} disabled={saving} onPress={save} />
+      </View>
+    </Page>
   );
 }

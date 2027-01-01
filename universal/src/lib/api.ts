@@ -20,21 +20,36 @@ export interface SlotBudget extends MacroSet {
   slot: string;
 }
 
+export interface Meal {
+  id: number;
+  calories: number;
+  protein: number;
+  /** Its foods with their grams, in one line. */
+  food_name: string;
+}
+
 export interface Plan {
   date: string;
   weightKg: number;
   targets: MacroSet;
-  context: { band: string; tier: string; mode: string };
+  context: {
+    band: string;
+    tier: string;
+    mode: string;
+    refeed?: { detected: boolean; suggestedTargets: { kcal: number; proteinG: number; carbsG: number; fatG: number } | null };
+  };
   eaten: MacroSet;
   remaining: MacroSet;
-  tdee: { bmr: number; deficit: number; total: number; targetCalories: number };
+  tdee: { bmr: number; stepCalories: number; runCalories: number; gymCalories: number; deficit: number; total: number; targetCalories: number };
   slotBudgets: SlotBudget[];
-}
-
-export interface PlanState {
-  data: Plan | null;
-  loading: boolean;
-  error: string | null;
+  mealsBySlot: Record<string, Meal[]>;
+  plannedBySlot: Record<string, Meal[]>;
+  skippedSlots: string[];
+  trainingDayType: string;
+  dayStatus: string;
+  runEnabled: boolean;
+  selectedWorkouts: string[];
+  expectedSteps: number | null;
 }
 
 export interface FoodResult {
@@ -47,6 +62,10 @@ export interface FoodResult {
   fat: number;
   fiber: number;
   serving_description: string;
+  /** What one portion weighs, when the food has one. */
+  serving_size_g?: number | null;
+  /** A food of the USDA and one of somebody's own can have the same id. */
+  db_source?: "usda" | "custom";
 }
 
 /** Debounced food search against the macro-engine API. */
@@ -79,6 +98,52 @@ export function useFoodSearch(query: string) {
   return { results: active ? results : [], error: active ? error : null, loading, refetch: () => setReload((n) => n + 1) };
 }
 
+/** Sends a change. It answers with null when the server refused it or gave no answer. */
+async function send(way: string, body: unknown, method = "POST"): Promise<Response | null> {
+  try {
+    const res = await fetch(`${API_BASE}${way}`, {
+      method,
+      headers: { "Content-Type": "application/json", ...AUTH_HEADERS },
+      body: JSON.stringify(body),
+    });
+    return res.ok ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads one answer of the server, and reads it again on `refetch`. What came before stays until then. */
+function useAnswer<T>(way: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** The server answered, and nobody has written a profile yet. */
+  const [missing, setMissing] = useState(false);
+  const [reload, setReload] = useState(0);
+  // Loading is derived from the request key and the last settled key, so the effect only ever
+  // completes a request; no setState at its start.
+  const key = `${way}|${reload}`;
+  const [settled, setSettled] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API_BASE}${way}`, { headers: AUTH_HEADERS })
+      .then(async (r) => {
+        if (r.ok) return r.json();
+        // Only the server's own words say that there is no profile. Another 404 is a wrong address.
+        const said = await r.json().catch(() => null);
+        if (alive) setMissing(r.status === 404 && typeof said?.error === "string");
+        throw new Error(`HTTP ${r.status}`);
+      })
+      .then((d: T) => alive && (setData(d), setError(null), setMissing(false)))
+      .catch((e) => alive && (setData(null), setError(String(e.message ?? e))))
+      .finally(() => alive && setSettled(key));
+    return () => {
+      alive = false;
+    };
+  }, [way, key]);
+  const refetch = useCallback(() => setReload((n) => n + 1), []);
+  return { data, error, missing, loading: settled !== key, refetch };
+}
+
 export interface OnboardProfile {
   weight_kg: number;
   height_cm: number;
@@ -88,43 +153,26 @@ export interface OnboardProfile {
   daily_deficit: number;
   estimated_bf_pct?: number;
   target_bf_pct?: number;
+  tdee_estimate?: number;
+  estimated_ffm_kg?: number;
   step_goal: number;
   activity_level: string;
 }
 
 /** Create the nutrition profile from onboarding. */
 export async function saveOnboard(p: OnboardProfile): Promise<boolean> {
-  const res = await fetch(`${API_BASE}/api/nutrition/onboard`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...AUTH_HEADERS },
-    body: JSON.stringify(p),
-  });
-  return res.ok;
+  return (await send("/api/nutrition/onboard", p)) !== null;
 }
 
 /** Update a single profile field (PATCH takes the field directly). */
 export async function updateProfile(key: string, value: string | number): Promise<boolean> {
-  const res = await fetch(`${API_BASE}/api/nutrition/profile`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...AUTH_HEADERS },
-    body: JSON.stringify({ [key]: value }),
-  });
-  return res.ok;
+  return (await send("/api/nutrition/profile", { [key]: value }, "PATCH")) !== null;
 }
 
 /** Load the current profile (GET wraps it in { profile }). */
 export function useProfile() {
-  const [data, setData] = useState<Record<string, unknown> | null>(null);
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    fetch(`${API_BASE}/api/nutrition/profile`, { headers: AUTH_HEADERS })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => alive && setData(d?.profile ?? null))
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [reload]);
-  return { profile: data, refetch: () => setReload((n) => n + 1) };
+  const { data, ...rest } = useAnswer<{ profile: Record<string, unknown> }>("/api/nutrition/profile");
+  return { profile: data?.profile ?? null, ...rest };
 }
 
 /** Log a food to a meal slot. Returns true on success. */
@@ -135,56 +183,39 @@ export async function logMeal(
   grams = 100,
 ): Promise<boolean> {
   const f = grams / 100;
-  const res = await fetch(`${API_BASE}/api/nutrition/log-meal`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...AUTH_HEADERS },
-    body: JSON.stringify({
-      date,
-      meal_slot: slot,
-      source: "macro_engine",
-      items: [
-        {
-          name: food.name,
-          grams,
-          calories: food.calories * f,
-          protein: food.protein * f,
-          carbs: food.carbs * f,
-          fat: food.fat * f,
-          fiber: food.fiber * f,
-        },
-      ],
-    }),
+  return logItem(date, slot, {
+    name: food.name,
+    grams,
+    calories: food.calories * f,
+    protein: food.protein * f,
+    carbs: food.carbs * f,
+    fat: food.fat * f,
+    fiber: food.fiber * f,
   });
-  return res.ok;
+}
+
+/** Log one food as it is. A food that somebody wrote down has no grams. */
+export async function logItem(date: string, slot: string, item: Omit<MacroSet, "fiber"> & { name: string; grams: number | null; fiber?: number }): Promise<boolean> {
+  return (await send("/api/nutrition/log-meal", { date, meal_slot: slot, source: "macro_engine", items: [item] })) !== null;
+}
+
+/** Skip a meal of a day. The same call takes a skipped one back. */
+export async function skipSlot(date: string, slot: string): Promise<boolean> {
+  return (await send("/api/nutrition/skip-slot", { date, slot })) !== null;
+}
+
+/** Say whether there is a run and how many steps come. The server wants the workouts of the day with it. */
+export async function selectActivity(date: string, run: boolean, workouts: string[], steps: number | null): Promise<boolean> {
+  return (await send("/api/nutrition/activity-select", { date, run_enabled: run, selected_workouts: workouts, expected_steps: steps })) !== null;
 }
 
 /** Fetch the day plan from the macro-engine API. */
-export function usePlan(date: string): PlanState & { refetch: () => void } {
-  const [data, setData] = useState<Plan | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
-  // Loading is derived from the request key and the last settled key, so the effect only ever
-  // completes a request; no setState at its start.
-  const key = `${date}|${reload}`;
-  const [settled, setSettled] = useState<string | null>(null);
-  const loading = settled !== key;
-  useEffect(() => {
-    let alive = true;
-    fetch(`${API_BASE}/api/nutrition/plan?date=${date}`, { headers: AUTH_HEADERS })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d: Plan) => alive && (setData(d), setError(null)))
-      .catch((e) => alive && (setData(null), setError(String(e.message ?? e))))
-      .finally(() => alive && setSettled(key));
-    return () => {
-      alive = false;
-    };
-  }, [date, key]);
-  return { data, loading, error, refetch: () => setReload((n) => n + 1) };
-}
+export const usePlan = (date: string) => useAnswer<Plan>(`/api/nutrition/plan?date=${date}`);
 
 export interface Wrapup {
-  weekStart: string;
-  weekEnd: string;
+  /** Null before the first day of somebody. */
+  weekStart: string | null;
+  weekEnd: string | null;
   daysTotal: number;
   daysClosed: number;
   adherencePct: number;
@@ -213,14 +244,15 @@ export function useWrapup(end: string) {
 
 /** Close (finalize) a day. Returns the resulting status ("closed" | "already_closed"). */
 export async function closeDay(date: string): Promise<string | null> {
-  const res = await fetch(`${API_BASE}/api/nutrition/close-day`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...AUTH_HEADERS },
-    body: JSON.stringify({ date }),
-  });
-  if (!res.ok) return null;
+  const res = await send("/api/nutrition/close-day", { date });
+  if (!res) return null;
   const d = (await res.json()) as { status?: string };
   return d.status ?? null;
+}
+
+/** Open a closed day again. */
+export async function reopenDay(date: string): Promise<boolean> {
+  return (await send("/api/nutrition/reopen-day", { date })) !== null;
 }
 
 /**
