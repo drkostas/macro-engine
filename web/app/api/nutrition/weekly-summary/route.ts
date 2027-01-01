@@ -24,6 +24,8 @@ export async function GET(req: NextRequest) {
         COUNT(*) FILTER (WHERE training_day_type IS NOT NULL AND training_day_type != 'rest') AS training_days
       FROM nutrition_day
       WHERE date >= CURRENT_DATE - ${weeks * 7}::int
+        -- A meal planned on a later day writes the row of that day. One day of grace, for a user whose clock is ahead of the database.
+        AND DATE_TRUNC('week', date)::date <= CURRENT_DATE + 1
       GROUP BY DATE_TRUNC('week', date)
       ORDER BY week_start DESC
     `;
