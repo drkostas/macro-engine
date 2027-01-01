@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { InfoTip } from "./info-tip";
+import { number } from "@/lib/look/day";
+import { Choice, Part } from "./look/parts";
 
 interface WeekData {
   week: string;
@@ -28,11 +30,7 @@ function weekLabel(dateStr: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function adherenceColor(pct: number): string {
-  if (pct >= 80) return "text-success";
-  if (pct >= 50) return "text-warm";
-  return "text-danger";
-}
+const adherenceColor = (pct: number) => (pct >= 80 ? "text-green" : pct >= 50 ? "text-hot" : "text-alarm");
 
 export function WeeklySummary() {
   const [data, setData] = useState<WeeklyData | null>(null);
@@ -47,79 +45,66 @@ export function WeeklySummary() {
 
   if (!data || data.weeks.length === 0) {
     return (
-      <div className="bg-surface rounded-2xl border border-border p-4">
-        <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Weekly Summary</h3>
-        <p className="text-sm text-text-muted">No weekly data yet. Close more days to see your trends.</p>
-      </div>
+      <Part title="Week by week">
+        <p className="text-soft">No weekly data yet. Close more days to see your trends.</p>
+      </Part>
     );
   }
 
+  const num = "py-2.5 pl-3 text-right";
+  const change = data.weightChange;
   return (
-    <div className="bg-surface rounded-2xl border border-border p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center">
-          Weekly Summary
+    <Part
+      title={
+        <>
+          Week by week
           <InfoTip text="Adherence shows % of closed days you hit your deficit goal. Training days include any run/gym activity." />
-        </h3>
-        <div className="flex gap-1">
-          {[4, 8, 12].map((w) => (
-            <button
-              key={w}
-              onClick={() => setWeeks(w)}
-              className={`px-2 py-0.5 text-[10px] rounded ${weeks === w ? "bg-teal-dim text-white" : "bg-surface-elevated text-text-secondary"}`}
-            >
-              {w}w
-            </button>
+        </>
+      }
+      under={
+        change != null && (
+          <>
+            Weight change in {weeks} weeks{" "}
+            <span className={`font-[650] tnum ${change < 0 ? "text-green" : change > 0.3 ? "text-hot" : "text-on"}`}>
+              {change > 0 ? "+" : ""}{change} kg
+            </span>
+          </>
+        )
+      }
+      action={<Choice name="Weeks" options={[4, 8, 12].map((w) => ({ key: w, label: `${w}w` }))} value={weeks} onChange={setWeeks} />}
+    >
+      <table className="w-full text-[16px] tnum">
+        <thead className="text-[15px] text-soft">
+          <tr>
+            <th className="text-left font-[450]">Week</th>
+            <th className="pl-3 text-right font-[450]">Hit</th>
+            <th className="pl-3 text-right font-[450]">Kcal</th>
+            <th className="pl-3 text-right font-[450]">Deficit</th>
+            <th className="pl-3 text-right font-[450] max-sm:hidden">Training</th>
+            <th className="pl-3 text-right font-[450]">Weight</th>
+          </tr>
+        </thead>
+        <tbody className="rows">
+          {data.weeks.map((w) => (
+            <tr key={w.week}>
+              <td className="py-2.5">
+                {weekLabel(w.week)}
+                <span className="block text-[15px] text-soft">
+                  {w.daysClosed} days
+                  {w.trainingDays > 0 && <span className="sm:hidden">, {w.trainingDays} training</span>}
+                </span>
+              </td>
+              <td className={`${num} ${adherenceColor(w.adherencePct)}`}>{w.adherencePct}%</td>
+              <td className={num}>{w.avgCalories > 0 ? number(w.avgCalories) : "–"}</td>
+              <td className={`${num} ${w.avgActualDeficit >= w.avgGoalDeficit ? "text-green" : "text-hot"}`}>
+                {w.avgActualDeficit > 0 ? w.avgActualDeficit : "–"}
+              </td>
+              <td className={`${num} max-sm:hidden`}>{w.trainingDays > 0 ? w.trainingDays : "–"}</td>
+              <td className={num}>{w.avgWeight != null ? w.avgWeight.toFixed(1) : "–"}</td>
+            </tr>
           ))}
-        </div>
-      </div>
-
-      {/* Highlight: weight change */}
-      {data.weightChange != null && (
-        <div className="mb-3 text-xs">
-          <span className="text-text-muted">Weight change ({weeks}w): </span>
-          <span className={data.weightChange < 0 ? "text-success font-semibold" : data.weightChange > 0.3 ? "text-warm font-semibold" : "text-text-secondary"}>
-            {data.weightChange > 0 ? "+" : ""}{data.weightChange} kg
-          </span>
-        </div>
-      )}
-
-      {/* Weeks table */}
-      <div className="space-y-1">
-        {/* Header */}
-        <div className="grid grid-cols-6 gap-1.5 text-[10px] text-text-muted px-2">
-          <span>Week</span>
-          <span className="text-right">Adherence</span>
-          <span className="text-right">Avg kcal</span>
-          <span className="text-right">Deficit</span>
-          <span className="text-right">Train</span>
-          <span className="text-right">Weight</span>
-        </div>
-
-        {data.weeks.map((w) => (
-          <div key={w.week} className="grid grid-cols-6 gap-1.5 text-xs px-2 py-1.5 rounded hover:bg-surface-elevated/40">
-            <span className="text-text-secondary">
-              {weekLabel(w.week)}
-              <span className="text-[9px] text-text-faint ml-1">({w.daysClosed}d)</span>
-            </span>
-            <span className={`text-right ${adherenceColor(w.adherencePct)}`}>
-              {w.adherencePct}%
-            </span>
-            <span className="text-right text-text">
-              {w.avgCalories > 0 ? w.avgCalories.toLocaleString() : "-"}
-            </span>
-            <span className={`text-right ${w.avgActualDeficit >= w.avgGoalDeficit ? "text-success" : "text-warm"}`}>
-              {w.avgActualDeficit > 0 ? w.avgActualDeficit : "-"}
-            </span>
-            <span className="text-right text-indigo">
-              {w.trainingDays > 0 ? w.trainingDays : "-"}
-            </span>
-            <span className="text-right text-teal">
-              {w.avgWeight != null ? `${w.avgWeight.toFixed(1)}` : "-"}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
+        </tbody>
+      </table>
+    </Part>
   );
 }

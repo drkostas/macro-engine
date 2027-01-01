@@ -54,7 +54,7 @@ test.describe("Undo toast", () => {
     await page.waitForLoadState("networkidle");
 
     // Find the Remove button in the Lunch card specifically
-    const lunchCard = page.locator("text=Lunch").locator("xpath=ancestor::div[contains(@class, 'rounded-2xl')][1]");
+    const lunchCard = page.getByTestId("meal-lunch");
     const removeBtn = lunchCard.getByRole("button", { name: "Remove" }).first();
     await expect(removeBtn).toBeVisible();
 
@@ -86,7 +86,7 @@ test.describe("Undo toast", () => {
     await page.reload();
     await page.waitForLoadState("networkidle");
 
-    const dinnerCard = page.locator("text=Dinner").locator("xpath=ancestor::div[contains(@class, 'rounded-2xl')][1]");
+    const dinnerCard = page.getByTestId("meal-dinner");
     const removeBtn = dinnerCard.getByRole("button", { name: "Remove" }).first();
     await expect(removeBtn).toBeVisible();
 

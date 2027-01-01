@@ -10,16 +10,13 @@ export function SiteFooter() {
   if (FULL_SCREEN.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
 
   return (
-    <footer className="mx-auto mt-8 max-w-6xl border-t border-border px-4 py-4 text-center text-xs text-text-muted">
-      <a
-        href="https://github.com/drkostas/soma"
-        className="inline-block rounded bg-teal/20 px-2 py-0.5 font-medium text-teal"
-      >
-        part of soma
-      </a>{" "}
-      <span className="mt-1.5 block sm:mt-0 sm:inline">
-        a self-hosted dashboard for Garmin, Hevy and Strava data
-      </span>
+    <footer className="floor edge pb-[calc(32px+env(safe-area-inset-bottom))] pt-14 text-[15px] text-soft">
+      <p>
+        <a href="https://github.com/drkostas/soma" className="font-[650] text-on underline underline-offset-4">
+          part of soma
+        </a>
+        <span className="ml-2">a self-hosted dashboard for Garmin, Hevy and Strava data</span>
+      </p>
     </footer>
   );
 }

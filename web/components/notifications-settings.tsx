@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { InfoTip } from "./info-tip";
 
 interface Reminder {
   id: string;
@@ -90,86 +89,62 @@ export function NotificationsSettings() {
 
   return (
     <div>
-      <h2 className="text-sm font-semibold text-text mb-3 flex items-center">
-        Reminders
-        <InfoTip text="Local notifications fired from your browser when the app is open. Background push (when app is closed) requires server setup - coming soon." />
-      </h2>
-
-      {/* Permission state */}
-      {permission === "unsupported" && (
-        <div className="bg-warm-bg/50 border border-warm-dim rounded-lg p-3 mb-3">
-          <p className="text-xs text-warm">Notifications not supported in this browser.</p>
-        </div>
-      )}
-
+      {permission === "unsupported" && <p className="note mb-5">Notifications not supported in this browser.</p>}
       {permission === "default" && (
-        <div className="bg-teal-bg/50 border border-teal-dim rounded-lg p-3 mb-3 flex items-center justify-between gap-3">
+        <div className="note mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-sm text-text">Enable browser notifications</p>
-            <p className="text-[11px] text-text-muted mt-0.5">Required for reminders to work.</p>
+            <p className="font-[650]">Enable browser notifications</p>
+            <p className="text-soft">Required for reminders to work.</p>
           </div>
-          <button
-            onClick={requestPermission}
-            className="text-xs bg-teal-dim hover:bg-teal text-white px-3 py-2 rounded-lg font-medium shrink-0"
-          >
+          <button type="button" onClick={requestPermission} className="btn">
             Enable
           </button>
         </div>
       )}
-
       {permission === "denied" && (
-        <div className="bg-danger/10 border border-danger/30 rounded-lg p-3 mb-3">
-          <p className="text-xs text-danger">Notifications blocked. Enable in your browser settings to use reminders.</p>
-        </div>
+        <p className="note alarm mb-5">Notifications blocked. Enable in your browser settings to use reminders.</p>
       )}
-
       {permission === "granted" && (
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[10px] text-success">✓ Permission granted</span>
-          <button
-            onClick={testNotification}
-            className="text-[11px] text-teal hover:text-teal-light"
-          >
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <span className="text-green">Permission granted</span>
+          <button type="button" onClick={testNotification} className="link">
             Send test
           </button>
         </div>
       )}
 
-      {/* Reminder list */}
-      <div className="space-y-1">
+      <div className="rows">
         {reminders.map((r) => (
-          <div key={r.id} className="flex items-center justify-between gap-3 py-2 border-b border-border last:border-0">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div key={r.id} className="flex items-center justify-between gap-4 py-3">
+            <span className="flex min-w-0 flex-1 items-center gap-4">
               <button
+                type="button"
+                role="switch"
+                aria-checked={r.enabled}
                 onClick={() => toggleReminder(r.id)}
                 disabled={permission !== "granted"}
-                className={`w-10 h-5 rounded-full transition-colors relative shrink-0 ${
-                  r.enabled ? "bg-teal" : "bg-surface-elevated"
-                } disabled:opacity-40`}
+                className={`relative h-[30px] w-[54px] flex-none rounded-full disabled:opacity-50 ${r.enabled ? "bg-green" : "bg-line"}`}
                 aria-label={`Toggle ${r.label}`}
               >
-                <span
-                  className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
-                    r.enabled ? "translate-x-5" : "translate-x-0.5"
-                  }`}
-                />
+                <span className={`absolute left-1 top-1 h-[22px] w-[22px] rounded-full ${r.enabled ? "translate-x-6 bg-ink" : "bg-on"}`} />
               </button>
-              <span className="text-sm text-text truncate">{r.label}</span>
-            </div>
+              <span>{r.label}</span>
+            </span>
             <input
               type="time"
+              aria-label={`Time for ${r.label}`}
               value={r.time}
               onChange={(e) => updateTime(r.id, e.target.value)}
               disabled={!r.enabled || permission !== "granted"}
-              className="bg-surface-elevated border border-border-glow rounded-lg px-2 py-1 text-sm text-text focus:outline-none focus:border-teal-dim disabled:opacity-50"
+              className="field !w-[152px]"
             />
           </div>
         ))}
       </div>
 
-      <p className="text-[10px] text-text-muted mt-3">
-        Note: Reminders fire only while MacroEngine is open in a browser tab or as a PWA.
-        For reminders when the app is closed, we need push notifications (requires server setup).
+      <p className="mt-5 max-w-[66ch] text-soft">
+        Reminders fire only while macro-engine is open in a browser tab or on your home screen. Reminders while the app is
+        closed need push notifications, which are not there yet.
       </p>
     </div>
   );

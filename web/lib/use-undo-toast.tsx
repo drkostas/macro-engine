@@ -53,26 +53,15 @@ export function UndoToastProvider({ children }: { children: React.ReactNode }) {
     <UndoToastContext.Provider value={{ show }}>
       {children}
       {current && (
-        <div
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 bg-surface-elevated border border-border-glow rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3 z-[80]"
-          role="status"
-          aria-live="polite"
-          aria-label="Undo action"
-        >
-          <span className="t-body text-text">{current.label}</span>
-          <button
-            onClick={onUndoClick}
-            disabled={undoing}
-            className="t-caption text-teal hover:text-teal-light font-semibold underline py-0.5 px-1 disabled:opacity-50"
-          >
+        <div className="toast" role="status" aria-live="polite" aria-label="Undo action">
+          <span>{current.label}</span>
+          <button type="button" onClick={onUndoClick} disabled={undoing} className="link font-[700]">
             {undoing ? "..." : "Undo"}
           </button>
-          <button
-            onClick={clear}
-            aria-label="Dismiss"
-            className="t-caption text-text-faint hover:text-text-secondary w-6 h-6 flex items-center justify-center"
-          >
-            ×
+          <button type="button" onClick={clear} aria-label="Dismiss" className="-mr-2 flex h-10 w-8 items-center justify-center">
+            <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M1.5 1.5l11 11M12.5 1.5l-11 11" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
       )}

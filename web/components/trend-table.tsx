@@ -1,6 +1,8 @@
 "use client";
 
 import { InfoTip } from "./info-tip";
+import { number } from "@/lib/look/day";
+import { Part } from "./look/parts";
 
 interface TrendDay {
   date: string;
@@ -19,13 +21,7 @@ interface TrendTableProps {
 
 const DAY_TYPE_SHORT: Record<string, string> = {
   rest: "Rest", easy_run: "Easy", hard_run: "Hard", long_run: "Long",
-  gym: "Gym", gym_and_run: "G+R", race: "Race", race_eve: "RcEve",
-};
-
-const DAY_TYPE_COLOR: Record<string, string> = {
-  rest: "text-text-muted", easy_run: "text-emerald-500", hard_run: "text-warning",
-  long_run: "text-danger", gym: "text-teal", gym_and_run: "text-indigo",
-  race: "text-warm", race_eve: "text-warm-dim",
+  gym: "Gym", gym_and_run: "Gym, run", race: "Race", race_eve: "Race eve",
 };
 
 function shortDate(d: string): string {
@@ -54,85 +50,63 @@ export function TrendTable({ days, currentDate }: TrendTableProps) {
     }
   }
 
+  const num = "py-2.5 pl-3 text-right";
   return (
-    <div className="bg-surface rounded-2xl border border-border p-4">
-      <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3 flex items-center">
-        7-Day Trend
-        <InfoTip text="Daily nutrition summary. Green deficit = you hit your goal. Amber = close. Red = missed. Training type shows why targets differ day-to-day." />
-      </h3>
-
-      <div className="space-y-1">
-        {/* Header */}
-        <div className="grid grid-cols-5 md:grid-cols-6 gap-1.5 text-[10px] text-text-muted px-2">
-          <span>Date</span>
-          <span className="text-center">Type</span>
-          <span className="text-right">Ate</span>
-          <span className="text-right hidden md:block">Burn</span>
-          <span className="text-right">Deficit</span>
-          <span className="text-right">Goal</span>
-        </div>
-
-        {/* Rows */}
-        {days.map((d) => {
-          const isCurrentDay = d.date.substring(0, 10) === currentDate.substring(0, 10);
-          const ate = d.actual_calories ?? 0;
-          const burn = d.tdee_used ?? 0;
-          const deficit = burn - ate;
-          const goal = d.deficit_used ?? 0;
-          const isClosed = d.status === "closed";
-          const dayType = d.training_day_type ?? "rest";
-
-          let deficitColor = "text-text-muted";
-          if (isClosed && goal > 0) {
-            if (deficit >= goal) deficitColor = "text-success";
-            else if (deficit >= goal - 100) deficitColor = "text-warm";
-            else deficitColor = "text-danger";
-          }
-
-          return (
-            <div
-              key={d.date}
-              className={`grid grid-cols-5 md:grid-cols-6 gap-1.5 text-xs px-2 py-1.5 rounded ${
-                isCurrentDay ? "bg-surface-elevated/50" : ""
-              }`}
-            >
-              <span className="text-text-secondary truncate">
-                {shortDate(d.date)}
-                {isCurrentDay && <span className="text-[9px] text-text-faint ml-1">(now)</span>}
-              </span>
-              <span className={`text-center text-[10px] font-medium ${DAY_TYPE_COLOR[dayType] ?? "text-text-muted"}`}>
-                {DAY_TYPE_SHORT[dayType] ?? dayType}
-              </span>
-              <span className="text-right text-text">
-                {isClosed ? ate.toLocaleString() : "-"}
-              </span>
-              <span className="text-right text-text-secondary hidden md:block">
-                {burn > 0 ? burn.toLocaleString() : "-"}
-              </span>
-              <span className={`text-right ${deficitColor}`}>
-                {isClosed ? deficit.toLocaleString() : "-"}
-              </span>
-              <span className="text-right text-text-muted">
-                {goal > 0 ? `-${goal}` : "-"}
-              </span>
-            </div>
-          );
-        })}
-
-        {/* Totals */}
-        {closedDays > 0 && (
-          <div className="grid grid-cols-5 md:grid-cols-6 gap-1.5 text-xs px-2 py-1.5 border-t border-border mt-1 font-medium">
-            <span className="text-text-secondary">Total ({closedDays}d)</span>
-            <span />
-            <span className="text-right text-text">{totalAte.toLocaleString()}</span>
-            <span className="text-right text-text-secondary hidden md:block">{totalBurn.toLocaleString()}</span>
-            <span className={`text-right ${totalDeficit >= totalGoal ? "text-success" : "text-warm"}`}>
-              {totalDeficit.toLocaleString()}
-            </span>
-            <span className="text-right text-text-muted">-{totalGoal.toLocaleString()}</span>
-          </div>
-        )}
-      </div>
-    </div>
+    <Part
+      title={
+        <>
+          The last 7 days
+          <InfoTip text="Daily nutrition summary. Green deficit = you hit your goal. Yellow = close. Coral = missed. Training type shows why targets differ day-to-day." />
+        </>
+      }
+    >
+      <table className="w-full text-[16px] tnum">
+        <thead className="text-[15px] text-soft">
+          <tr>
+            <th className="text-left font-[450]">Day</th>
+            <th className="pl-3 text-left font-[450] max-sm:hidden">Type</th>
+            <th className="pl-3 text-right font-[450]">Ate</th>
+            <th className="pl-3 text-right font-[450] max-md:hidden">Burn</th>
+            <th className="pl-3 text-right font-[450]">Deficit</th>
+            <th className="pl-3 text-right font-[450]">Goal</th>
+          </tr>
+        </thead>
+        <tbody className="rows">
+          {days.map((d) => {
+            const isCurrentDay = d.date.substring(0, 10) === currentDate.substring(0, 10);
+            const ate = d.actual_calories ?? 0;
+            const burn = d.tdee_used ?? 0;
+            const deficit = burn - ate;
+            const goal = d.deficit_used ?? 0;
+            const isClosed = d.status === "closed";
+            const type = d.training_day_type ?? "rest";
+            const tone = !isClosed || goal <= 0 ? "text-soft" : deficit >= goal ? "text-green" : deficit >= goal - 100 ? "text-hot" : "text-alarm";
+            return (
+              <tr key={d.date} className={isCurrentDay ? "font-[650]" : ""}>
+                <td className="py-2.5">
+                  {shortDate(d.date)}
+                  <span className="block text-[15px] font-[450] text-soft sm:hidden">{DAY_TYPE_SHORT[type] ?? type}</span>
+                </td>
+                <td className="pl-3 font-[450] text-soft max-sm:hidden">{DAY_TYPE_SHORT[type] ?? type}</td>
+                <td className={num}>{isClosed ? number(ate) : "–"}</td>
+                <td className={`${num} max-md:hidden`}>{burn > 0 ? number(burn) : "–"}</td>
+                <td className={`${num} ${tone}`}>{isClosed ? number(deficit) : "–"}</td>
+                <td className={`${num} text-soft`}>{goal > 0 ? number(goal) : "–"}</td>
+              </tr>
+            );
+          })}
+          {closedDays > 0 && (
+            <tr className="font-[650]">
+              <td className="py-2.5">{closedDays} closed</td>
+              <td className="max-sm:hidden" />
+              <td className={num}>{number(totalAte)}</td>
+              <td className={`${num} max-md:hidden`}>{number(totalBurn)}</td>
+              <td className={`${num} ${totalDeficit >= totalGoal ? "text-green" : "text-hot"}`}>{number(totalDeficit)}</td>
+              <td className={`${num} text-soft`}>{number(totalGoal)}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </Part>
   );
 }

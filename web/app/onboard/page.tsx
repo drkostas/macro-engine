@@ -80,128 +80,79 @@ export default function OnboardPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <div className="max-w-md w-full space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold">Set Up Your Profile</h1>
-          <p className="text-text-secondary mt-1 text-sm">
-            We&apos;ll calculate your targets from this info.
-          </p>
+    <main className="flex flex-1 flex-col">
+      <div className="edge pb-8 pt-3 md:pt-9">
+        <h1 className="title">Set Up Your Profile</h1>
+        <p className="mt-2.5">Your targets are worked out from this, and you can change all of it later.</p>
+      </div>
+
+      <div className="floor edge flex-1 pb-16 pt-9">
+        <div className="grid max-w-[1000px] gap-x-16 gap-y-12 md:grid-cols-2">
+          <section aria-label="Body" className="space-y-6">
+            <h2 className="part">Body</h2>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Weight (kg)" type="number" value={weight} set={setWeight} />
+              <Field label="Height (cm)" type="number" value={height} set={setHeight} />
+              <Field label="Age" type="number" value={age} set={setAge} />
+            </div>
+            <Pick label="Sex" value={sex} set={setSex} options={[["male", "Male"], ["female", "Female"]]} />
+            <Pick
+              label="Activity level"
+              value={activityLevel}
+              set={setActivityLevel}
+              options={[["sedentary", "Sedentary"], ["light", "Light"], ["active", "Active"], ["very_active", "Very active"]]}
+            />
+          </section>
+
+          <section aria-label="Goal" className="space-y-6">
+            <h2 className="part">Goal</h2>
+            <Pick label="What you want" value={goal} set={setGoal} options={[["lose", "Lose fat"], ["maintain", "Maintain"], ["gain", "Build muscle"]]} />
+            {goal !== "maintain" && (
+              <Pick
+                label={`Daily ${goal === "lose" ? "deficit" : "surplus"} (kcal)`}
+                value={deficit}
+                set={setDeficit}
+                options={[["300", "300"], ["500", "500"], ["800", "800"]]}
+              />
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Target body fat %" type="number" value={targetBf} set={setTargetBf} />
+              <Field label="Daily step goal" type="number" value={stepGoal} set={setStepGoal} />
+              <Field label="Target date (optional)" type="date" value={targetDate} set={setTargetDate} />
+            </div>
+          </section>
         </div>
 
-        {/* Body */}
-        <div className="bg-surface rounded-xl border border-border p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-text">Body</h2>
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="text-xs text-text-muted block mb-1">Weight (kg)</label>
-              <input type="number" value={weight} onChange={(e) => setWeight(e.target.value)}
-                className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="text-xs text-text-muted block mb-1">Height (cm)</label>
-              <input type="number" value={height} onChange={(e) => setHeight(e.target.value)}
-                className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="text-xs text-text-muted block mb-1">Age</label>
-              <input type="number" value={age} onChange={(e) => setAge(e.target.value)}
-                className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2 text-sm" />
-            </div>
-          </div>
-          <div className="flex gap-3">
-            {(["male", "female"] as const).map((s) => (
-              <button key={s} onClick={() => setSex(s)}
-                className={`flex-1 py-2 text-sm rounded-lg transition-colors ${
-                  sex === s ? "bg-teal-dim text-white" : "bg-surface-elevated text-text-secondary"
-                }`}>
-                {s === "male" ? "Male" : "Female"}
-              </button>
-            ))}
-          </div>
+        {error && <p className="note alarm mt-9">{error}</p>}
 
-          <div>
-            <label className="text-xs text-text-muted block mb-1">Activity level</label>
-            <div className="grid grid-cols-4 gap-2">
-              {([
-                { key: "sedentary", label: "Sedentary" },
-                { key: "light", label: "Light" },
-                { key: "active", label: "Active" },
-                { key: "very_active", label: "Very Active" },
-              ] as const).map((a) => (
-                <button key={a.key} onClick={() => setActivityLevel(a.key)}
-                  className={`py-2 text-xs rounded-lg transition-colors ${
-                    activityLevel === a.key ? "bg-teal-dim text-white" : "bg-surface-elevated text-text-secondary"
-                  }`}>
-                  {a.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Goal */}
-        <div className="bg-surface rounded-xl border border-border p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-text">Goal</h2>
-          <div className="flex gap-2">
-            {([
-              { key: "lose", label: "Lose Fat", color: "text-danger" },
-              { key: "maintain", label: "Maintain", color: "text-blue-400" },
-              { key: "gain", label: "Build Muscle", color: "text-emerald-400" },
-            ] as const).map((g) => (
-              <button key={g.key} onClick={() => setGoal(g.key)}
-                className={`flex-1 py-2.5 text-sm rounded-lg border transition-colors ${
-                  goal === g.key ? "bg-surface-elevated border-slate-600 " + g.color : "border-border text-text-muted"
-                }`}>
-                {g.label}
-              </button>
-            ))}
-          </div>
-
-          {goal !== "maintain" && (
-            <div>
-              <label className="text-xs text-text-muted block mb-1">
-                Daily {goal === "lose" ? "deficit" : "surplus"} (kcal)
-              </label>
-              <div className="flex gap-2">
-                {["300", "500", "800"].map((d) => (
-                  <button key={d} onClick={() => setDeficit(d)}
-                    className={`flex-1 py-2 text-sm rounded-lg transition-colors ${
-                      deficit === d ? "bg-teal-dim text-white" : "bg-surface-elevated text-text-secondary"
-                    }`}>
-                    {d}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label className="text-xs text-text-muted block mb-1">Target body fat %</label>
-            <input type="number" value={targetBf} onChange={(e) => setTargetBf(e.target.value)}
-              className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label className="text-xs text-text-muted block mb-1">Target date (optional)</label>
-            <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)}
-              className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2 text-sm text-text" />
-          </div>
-
-          <div>
-            <label className="text-xs text-text-muted block mb-1">Daily step goal</label>
-            <input type="number" value={stepGoal} onChange={(e) => setStepGoal(e.target.value)}
-              className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2 text-sm" />
-          </div>
-        </div>
-
-        {error && <p className="text-sm text-danger">{error}</p>}
-
-        <button onClick={handleSubmit} disabled={saving}
-          className="w-full bg-teal-dim hover:bg-teal text-white py-3 rounded-xl text-sm font-semibold disabled:opacity-50 transition-colors">
+        <button type="button" onClick={handleSubmit} disabled={saving} className="btn hot mt-10 max-md:w-full">
           {saving ? "Saving..." : "Calculate My Targets"}
         </button>
       </div>
     </main>
+  );
+}
+
+function Field({ label, type, value, set }: { label: string; type: "number" | "date"; value: string; set: (v: string) => void }) {
+  return (
+    <label className="flex flex-col justify-end">
+      {label}
+      <input type={type} value={value} onChange={(e) => set(e.target.value)} className="field mt-1.5 tnum" />
+    </label>
+  );
+}
+
+function Pick<T extends string>({ label, value, set, options }: { label: string; value: T; set: (v: T) => void; options: ReadonlyArray<readonly [T, string]> }) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="mb-2">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([key, words]) => (
+          <button key={key} type="button" aria-pressed={key === value} onClick={() => set(key)} className="chip">
+            {words}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

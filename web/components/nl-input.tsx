@@ -64,55 +64,37 @@ export function NLInput({ onItems }: Props) {
 
   if (!open) {
     return (
-      <button
-        onClick={() => setOpen(true)}
-        className="t-caption text-text-secondary hover:text-warm py-1 px-2 rounded-md border border-border-glow hover:border-warm-dim transition-colors inline-flex items-center gap-1"
-      >
-        <span>✎</span>
-        <span>Describe a meal</span>
+      <button type="button" onClick={() => setOpen(true)} className="ghost mb-5">
+        Describe a meal
       </button>
     );
   }
 
   return (
-    <div className="bg-surface-elevated border border-border-glow rounded-xl p-3 space-y-2">
+    <div className="mb-7">
       <textarea
         value={text}
+        aria-label="The meal in your own words"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) parse();
           if (e.key === "Escape") { setOpen(false); setText(""); }
         }}
         placeholder='e.g. "200g chicken and a cup of rice" or "2 eggs with toast and butter"'
-        className="w-full bg-base/50 border border-border rounded-lg px-3 py-2 text-body text-text placeholder-text-faint focus:outline-none focus:border-warm-dim resize-none"
-        rows={2}
+        className="field resize-none"
+        rows={3}
         autoFocus
       />
-      {error && (
-        <p className="t-caption text-danger">{error}</p>
-      )}
-      {aiDisabled && (
-        <p className="t-caption text-text-muted">
-          AI parsing disabled — set AI_GATEWAY_API_KEY to enable.
-        </p>
-      )}
-      <div className="flex items-center justify-between gap-2">
-        <span className="t-micro text-text-muted">⌘/Ctrl+Enter to parse</span>
-        <div className="flex gap-2">
-          <button
-            onClick={() => { setOpen(false); setText(""); setError(null); }}
-            className="t-caption text-text-muted hover:text-text py-1 px-3"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={parse}
-            disabled={loading || text.trim().length < 3}
-            className="t-caption bg-warm hover:bg-warm-light text-white py-1.5 px-3 rounded-md font-medium disabled:opacity-50"
-          >
-            {loading ? "Parsing..." : "Add to meal"}
-          </button>
-        </div>
+      {error && <p className="note alarm mt-3">{error}</p>}
+      {aiDisabled && <p className="note mt-3">AI parsing disabled. Set AI_GATEWAY_API_KEY to enable it.</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" onClick={parse} disabled={loading || text.trim().length < 3} className="btn">
+          {loading ? "Parsing..." : "Add to meal"}
+        </button>
+        <button type="button" onClick={() => { setOpen(false); setText(""); setError(null); }} className="link">
+          Cancel
+        </button>
+        <span className="text-[15px] text-soft max-md:hidden">Ctrl or ⌘ with Enter does the same</span>
       </div>
     </div>
   );

@@ -8,38 +8,26 @@ interface Props {
 }
 
 const SEGMENTS: Array<{ key: InjuryPhase; label: string; range: string }> = [
-  { key: "acute", label: "Acute", range: "0–10d" },
-  { key: "subacute", label: "Subacute", range: "11–42d" },
-  { key: "chronic", label: "Chronic", range: "42d+" },
+  { key: "acute", label: "Acute", range: "0 to 10 days" },
+  { key: "subacute", label: "Subacute", range: "11 to 42 days" },
+  { key: "chronic", label: "Chronic", range: "from 42 days" },
 ];
 
 export function PhaseProgressBar({ phase, daysSinceInjury }: Props) {
   return (
-    <div data-testid="phase-progress-bar" className="w-full">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-[10px] uppercase tracking-wider text-text-faint">
-          Recovery phase
-        </span>
-        <span className="text-[11px] tnum text-text-secondary">
-          Day {daysSinceInjury}
-        </span>
-      </div>
-      <div className="flex gap-1">
+    <div data-testid="phase-progress-bar">
+      <p className="mb-2 flex justify-between gap-4">
+        <span className="text-soft">Recovery phase</span>
+        <span className="tnum">Day {daysSinceInjury}</span>
+      </p>
+      <div className="grid grid-cols-3 gap-1.5">
         {SEGMENTS.map((s) => {
           const active = s.key === phase;
           return (
-            <div
-              key={s.key}
-              data-testid={`phase-segment-${s.key}`}
-              data-active={active ? "true" : "false"}
-              className={`flex-1 rounded px-2 py-1 text-center transition-colors ${
-                active
-                  ? "bg-teal-bg text-teal border border-teal"
-                  : "bg-surface-hover text-text-muted border border-border-subtle"
-              }`}
-            >
-              <div className="text-[10px] font-semibold leading-tight">{s.label}</div>
-              <div className="text-[9px] leading-tight">{s.range}</div>
+            <div key={s.key} data-testid={`phase-segment-${s.key}`} data-active={active ? "true" : "false"}>
+              <div className={`h-3 ${active ? "bg-hot" : "bg-line"}`} />
+              <p className={`mt-1.5 leading-tight ${active ? "font-[650]" : "text-soft"}`}>{s.label}</p>
+              <p className="text-[15px] text-soft">{s.range}</p>
             </div>
           );
         })}

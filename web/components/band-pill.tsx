@@ -7,16 +7,16 @@ interface Props {
   weightKg?: number;
 }
 
-const BAND_META: Record<Band, { label: string; tone: string; gPerKg: number }> = {
-  rest:      { label: "Rest",      tone: "bg-surface-elevated text-text-muted",         gPerKg: 3.0 },
-  light:     { label: "Light",     tone: "bg-teal-bg/30 text-teal-dim",                 gPerKg: 3.5 },
-  moderate:  { label: "Moderate",  tone: "bg-teal-bg text-teal border border-teal/30",  gPerKg: 5.0 },
-  hard:      { label: "Hard",      tone: "bg-warm/15 text-warm border border-warm/30",  gPerKg: 6.5 },
-  very_hard: { label: "Very hard", tone: "bg-danger/15 text-danger border border-danger/30", gPerKg: 8.0 },
+const BAND_META: Record<Band, { label: string; gPerKg: number }> = {
+  rest: { label: "Rest", gPerKg: 3.0 },
+  light: { label: "Light", gPerKg: 3.5 },
+  moderate: { label: "Moderate", gPerKg: 5.0 },
+  hard: { label: "Hard", gPerKg: 6.5 },
+  very_hard: { label: "Very hard", gPerKg: 8.0 },
 };
 
 /**
- * Colored chip showing today's training band. Title attribute carries the
+ * Today's training band. Title attribute carries the
  * carb g/kg target so hovering explains the visual without opening a modal.
  */
 export function BandPill({ band, weightKg }: Props) {
@@ -27,12 +27,10 @@ export function BandPill({ band, weightKg }: Props) {
     : `${meta.label} band — ${meta.gPerKg} g/kg carbs`;
 
   return (
-    <span
-      title={tooltip}
-      data-testid={`band-pill-${band}`}
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${meta.tone}`}
-    >
+    <span title={tooltip} data-testid={`band-pill-${band}`}>
+      <span className="text-soft">Load </span>
       {meta.label}
+      {totalG && <span className="text-soft tnum">, {totalG} g carbs</span>}
     </span>
   );
 }

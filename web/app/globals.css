@@ -1,8 +1,405 @@
 @import "tailwindcss";
-/* The canonical ecosystem design system, shared with soma + the standalone UIs.
-   Direct relative paths — Tailwind v4's CSS @import doesn't resolve the package's
-   exports subpath. base.css = tokens + element foundation; components.css =
-   typography scale + glass surfaces + border-glow. */
+/* The reset of the range inputs and the token names that the ecosystem shares come from soma-style.
+   The colours below replace its own. */
 @import "../node_modules/soma-style/css/base.css";
-@import "../node_modules/soma-style/css/components.css";
-@source "../node_modules/soma-style/dist";
+
+/*
+ * Plum with salad green.
+ *
+ * The page is plum and the part under the picture, the floor, is a darker plum. Green is food that was
+ * eaten, yellow is the one thing that comes next, an outline is what comes later. White is bread. Coral
+ * marks trouble, and nothing else has a colour. The app has one mode, which is dark, as before.
+ */
+:root {
+  color-scheme: dark;
+  --plum: #3a1247;
+  --floor: #260a30;
+  --raised: #36133f;
+  --line: #67456f;
+  --on: #f9ecff;
+  --soft: #ddb8ec;
+  --green: #a6d92f;
+  --green-2: #b9e64a;
+  --green-3: #8bbf1b;
+  --hot: #ffe24a;
+  --ink: #260a30;
+  --bread: #ffffff;
+  --alarm: #ff9c86;
+  --nav: 68px;
+  --bar: calc(var(--nav) + env(safe-area-inset-top));
+}
+@media (min-width: 768px) {
+  :root {
+    --nav: 80px;
+  }
+}
+
+@theme inline {
+  --color-plum: var(--plum);
+  --color-floor: var(--floor);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-on: var(--on);
+  --color-soft: var(--soft);
+  --color-green: var(--green);
+  --color-hot: var(--hot);
+  --color-ink: var(--ink);
+  --color-bread: var(--bread);
+  --color-alarm: var(--alarm);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  /* The names of soma-style on the same colours. */
+  --color-base: var(--plum);
+  --color-surface: var(--floor);
+  --color-surface-elevated: var(--raised);
+  --color-surface-hover: var(--raised);
+  --color-border: var(--line);
+  --color-text: var(--on);
+  --color-text-secondary: var(--soft);
+  --color-text-muted: var(--soft);
+  --color-text-faint: var(--soft);
+  --color-teal: var(--green);
+  --color-warm: var(--hot);
+  --color-success: var(--green);
+  --color-warning: var(--hot);
+  --color-danger: var(--alarm);
+}
+
+html {
+  background: var(--plum);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--plum);
+  color: var(--on);
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
+  font-feature-settings: normal;
+}
+h1,
+h2,
+h3 {
+  font-weight: 650;
+  text-wrap: balance;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--hot);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* One page is a field of plum with the picture, and the floor with what you can read and do. */
+.scene {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+.floor {
+  background: var(--floor);
+}
+.edge {
+  padding-inline: max(24px, env(safe-area-inset-left));
+}
+@media (min-width: 768px) {
+  .edge {
+    padding-inline: max(40px, calc((100vw - 1312px) / 2));
+  }
+}
+.title {
+  font-size: 40px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.part {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+.big {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 768px) {
+  .title {
+    font-size: clamp(44px, 4.2vw, 60px);
+  }
+  .part {
+    font-size: 30px;
+  }
+}
+
+/* The picture. A layer that opens something answers to a finger, a mouse and the keyboard. */
+.layer {
+  outline: none;
+}
+.layer[role="button"] {
+  cursor: pointer;
+}
+.layer[role="button"]:hover text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.layer:focus-visible > path {
+  stroke: var(--bread);
+  stroke-width: 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sandwich > * {
+    animation: settle 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  }
+  @keyframes settle {
+    from {
+      transform: translateY(-14px);
+    }
+  }
+}
+
+/* Buttons. `btn` is a thing to press, `hot` the one to press first, `ghost` every other one. */
+.btn,
+.ghost,
+.chip {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 8px 20px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+}
+.btn {
+  background: var(--on);
+  color: var(--ink);
+}
+.btn.hot {
+  background: var(--hot);
+}
+.ghost {
+  border-color: var(--soft);
+}
+.btn:hover,
+.ghost:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.small {
+  min-height: 42px;
+  padding: 6px 14px;
+  font-size: 16px;
+}
+/* One of several things that can be on or off. */
+.chip {
+  min-height: 44px;
+  border-color: var(--line);
+  padding: 6px 14px;
+  font-size: 16px;
+}
+.chip:hover {
+  border-color: var(--soft);
+}
+.chip:is([aria-pressed="true"], [data-active="true"], [data-expanded="true"]) {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--ink);
+}
+:is(.ghost, .chip, .link, .round):disabled {
+  opacity: 0.5;
+  text-decoration: none;
+}
+.btn:disabled {
+  background: var(--line);
+  color: var(--on);
+}
+.link {
+  min-height: 40px;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration-thickness: 3px;
+}
+/* A little less, a little more. */
+.round {
+  display: inline-flex;
+  height: 56px;
+  width: 56px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--hot);
+  color: var(--ink);
+}
+.round.less-loud {
+  height: 44px;
+  width: 44px;
+  border: 2px solid var(--soft);
+  background: transparent;
+  color: var(--on);
+}
+
+/* Fields. */
+.field {
+  min-height: 46px;
+  width: 100%;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  padding: 8px 14px;
+  font-size: 17px;
+  color: var(--on);
+}
+.field::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.field:focus {
+  border-color: var(--hot);
+  outline: none;
+}
+.field:disabled {
+  opacity: 0.5;
+}
+select.field {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 4.5L7 10l5.5-5.5'/%3E%3C/svg%3E");
+  background-position: right 16px center;
+  background-repeat: no-repeat;
+  padding-right: 42px;
+}
+.field option {
+  background: var(--floor);
+}
+input.field[type="number"] {
+  appearance: textfield;
+}
+input.field::-webkit-inner-spin-button {
+  display: none;
+}
+input[type="range"] {
+  width: 100%;
+  height: 8px;
+  background: var(--line);
+}
+input[type="range"]::-webkit-slider-thumb {
+  height: 26px;
+  width: 26px;
+  border: 0;
+  background: var(--hot);
+}
+input[type="range"]::-moz-range-thumb {
+  height: 26px;
+  width: 26px;
+  border: 0;
+  background: var(--hot);
+}
+input[type="radio"],
+input[type="checkbox"] {
+  height: 20px;
+  width: 20px;
+  accent-color: var(--green);
+}
+
+/* Things below each other, with a line between them and no box around them. */
+.rows > * + * {
+  border-top: 1.5px solid var(--line);
+}
+/* A word about something that needs attention. */
+.note {
+  border-left: 5px solid var(--note, var(--hot));
+  padding: 2px 0 2px 16px;
+}
+.note.alarm {
+  --note: var(--alarm);
+}
+.note.good {
+  --note: var(--green);
+}
+
+/* A message that leaves by itself. */
+.toast {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 80;
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 14px;
+  border-radius: 12px;
+  background: var(--on);
+  padding: 12px 18px;
+  color: var(--ink);
+}
+
+/* What opens over a page. On a phone it stands at the bottom of the screen. */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(18 4 24 / 0.72);
+  padding: 16px;
+}
+.sheet {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 86dvh;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--raised);
+  padding: 28px;
+}
+@media (max-width: 767px) {
+  .veil {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .sheet {
+    border-radius: 16px 16px 0 0;
+    padding: 26px 24px calc(26px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The menu of a phone, which covers the whole screen. */
+.menu {
+  margin: 0;
+  height: 100dvh;
+  max-height: none;
+  width: 100vw;
+  max-width: none;
+  border: 0;
+  background: var(--plum);
+  color: var(--on);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+}

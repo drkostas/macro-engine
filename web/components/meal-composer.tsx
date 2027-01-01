@@ -2,19 +2,21 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { Ingredient } from "@/lib/portion-solver";
-import { solvePortions, computeItemMacros } from "@/lib/portion-solver";
+import { solvePortions, computeItemMacros, isCountBased, gramsToCount } from "@/lib/portion-solver";
 import { autoCategorizeFood } from "@/lib/auto-categorize";
 import { IngredientPicker, type PresetMeal } from "./ingredient-picker";
 import { CompositionView, type PortionEntry } from "./composition-view";
 import { NLInput, type ParsedItem } from "./nl-input";
 import { VariationStrip } from "./variation-strip";
+import { foodShape } from "@/lib/look/sandwich";
+import type { PictureLayer } from "./look/sandwich";
 import {
   createVariation,
   computeVariationMacros,
   type Variation,
 } from "@/lib/variation-state";
 
-interface MealComposerProps {
+export interface MealComposerProps {
   slot: string;
   slotLabel: string;
   budget: { calories: number; protein: number; carbs: number; fat: number };
@@ -27,11 +29,17 @@ interface MealComposerProps {
   onTotalsPreview?: (totals: { calories: number; protein: number; carbs: number; fat: number; fiber?: number }) => void;
   onRebalanced?: (changes: Array<{ slot: string; ingredient: string; from: number; to: number }>) => void;
   recentIds?: string[];
+  /** The food that is being changed. Without these two the composer keeps it itself. */
+  picked?: string | null;
+  onPick?: (id: string) => void;
+  /** The foods for the picture over the composer, each time they change. */
+  onFoods?: (foods: PictureLayer[]) => void;
 }
 
 export function MealComposer({
   slot, slotLabel, budget, date, isFuture = false,
   ingredients, presets, onMealLogged, onCancel, onTotalsPreview, onRebalanced, recentIds,
+  picked, onPick, onFoods,
 }: MealComposerProps) {
   const [variations, setVariations] = useState<Variation[]>(() => [createVariation()]);
   const [activeId, setActiveId] = useState<string>(() => variations[0].id);
@@ -219,6 +227,32 @@ export function MealComposer({
     previewRef.current(computeVariationMacros(active));
   }, [variations, activeId, active]);
 
+  // The picture over the composer: a food with grams is a layer, and a food that was only chosen is an
+  // outline until the portions are worked out.
+  const [ownPick, setOwnPick] = useState<string | null>(null);
+  const wanted = picked ?? ownPick;
+  const current = active.portions.find((p) => p.ingredient.id === wanted) ?? active.portions[0];
+  const currentId = phase === "compose" ? current?.ingredient.id : undefined;
+  const foodsRef = useRef(onFoods);
+  useEffect(() => {
+    foodsRef.current = onFoods;
+  }, [onFoods]);
+  useEffect(() => {
+    const withGrams = new Set(active.portions.map((p) => p.ingredient.id));
+    const chosen = [...ingredients, ...active.tempIngredients].filter((i) => active.selected.has(i.id) && !withGrams.has(i.id));
+    foodsRef.current?.([
+      ...active.portions.map(({ ingredient: ing, grams }): PictureLayer => ({
+        id: ing.id,
+        name: ing.name,
+        value: isCountBased(ing) ? `${gramsToCount(ing, grams)} ${ing.unit}` : `${Math.round(grams)} g`,
+        kcal: computeItemMacros(ing, grams).calories,
+        shape: foodShape(ing.category),
+        state: ing.id === currentId ? "next" : "eaten",
+      })),
+      ...chosen.map((ing): PictureLayer => ({ id: ing.id, name: ing.name, value: "", kcal: 0, shape: foodShape(ing.category), state: "later" })),
+    ]);
+  }, [active, currentId, ingredients]);
+
   // Solve active variation's portions against the slot's macro budget
   const handleSolve = useCallback(() => {
     if (active.portions.length === 0) return;
@@ -350,81 +384,80 @@ export function MealComposer({
 
   const stripMacros = new Map(variations.map((v) => [v.id, computeVariationMacros(v)]));
 
+  const allChosen = () => [...ingredients, ...active.tempIngredients].filter((i) => active.selected.has(i.id));
+
   return (
-    <div className="space-y-3 pt-2">
-      <VariationStrip
-        variations={variations}
-        activeId={activeId}
-        macros={stripMacros}
-        budget={budget}
-        onSwitch={(id) => { setActiveId(id); setPhase("pick"); }}
-        onLog={handleLogVariation}
-        onAdd={handleAddVariation}
-      />
-
-      {phase === "pick" ? (
-        <>
-          <NLInput onItems={handleNLItems} />
-          <IngredientPicker
-            ingredients={ingredients}
-            selected={active.selected}
-            onToggle={handleToggle}
-            onAddUsda={handleAddUsda}
-            presets={slotPresets}
-            onLoadPreset={handleLoadPreset}
-            recentIds={recentIds}
-          />
-        </>
-      ) : (
-        <>
-          {/* Editor header: back-to-picker + Solve to targets */}
-          <div className="flex items-center justify-between gap-2">
-            <button
-              onClick={() => setPhase("pick")}
-              className="text-xs text-text-muted hover:text-text"
-            >
-              + Add more ingredients
-            </button>
-            {active.portions.length > 0 && (
-              <button
-                onClick={handleSolve}
-                className="text-[11px] text-teal border border-teal rounded-md px-2 py-1 hover:bg-teal-bg transition-colors"
-              >
-                ⚖ Solve to targets
-              </button>
+    <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+      <div className="min-w-0">
+        {phase === "pick" ? (
+          <>
+            <NLInput onItems={handleNLItems} />
+            <IngredientPicker
+              ingredients={ingredients}
+              selected={active.selected}
+              onToggle={handleToggle}
+              onAddUsda={handleAddUsda}
+              presets={slotPresets}
+              onLoadPreset={handleLoadPreset}
+              recentIds={recentIds}
+            />
+            {active.selected.size > 0 && (
+              <div className="sticky bottom-0 z-10 bg-floor py-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+                <button type="button" onClick={() => runSolver(allChosen())} className="btn hot w-full">
+                  Compose meal ({active.selected.size} ingredients)
+                </button>
+              </div>
             )}
-          </div>
-          <CompositionView
-            portions={active.portions}
-            budget={budget}
-            isFuture={isFuture}
-            onPortionChange={handlePortionChange}
-            onRemove={handleRemove}
-            onLog={handleLog}
-            onSavePreset={handleSavePreset}
-            onBulkScale={handleBulkScale}
-            onCancel={onCancel}
-            logging={logging}
-            slotLabel={slotLabel}
-          />
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            <CompositionView
+              portions={active.portions}
+              budget={budget}
+              isFuture={isFuture}
+              picked={currentId}
+              onPick={onPick ?? setOwnPick}
+              onPortionChange={handlePortionChange}
+              onRemove={handleRemove}
+              onLog={handleLog}
+              onSavePreset={handleSavePreset}
+              onBulkScale={handleBulkScale}
+              onCancel={onCancel}
+              logging={logging}
+              slotLabel={slotLabel}
+              tools={
+                <>
+                  <button type="button" onClick={() => setPhase("pick")} className="ghost small">
+                    + Add more ingredients
+                  </button>
+                  {active.portions.length > 0 && (
+                    <button type="button" onClick={handleSolve} className="ghost small">
+                      Solve to targets
+                    </button>
+                  )}
+                </>
+              }
+            />
+          </>
+        )}
+      </div>
 
-      {/* Show "Compose meal" button when in pick phase with selections */}
-      {phase === "pick" && active.selected.size > 0 && (
-        <button
-          onClick={() => {
-            const allIngs = [
-              ...ingredients.filter((i) => active.selected.has(i.id)),
-              ...active.tempIngredients.filter((i) => active.selected.has(i.id)),
-            ];
-            runSolver(allIngs);
-          }}
-          className="w-full bg-teal-dim hover:bg-teal text-white py-2 rounded-lg text-sm font-medium transition-colors"
-        >
-          Compose meal ({active.selected.size} ingredients)
-        </button>
-      )}
+      <div className="min-w-0">
+        <VariationStrip
+          variations={variations}
+          activeId={activeId}
+          macros={stripMacros}
+          budget={budget}
+          onSwitch={(id) => { setActiveId(id); setPhase("pick"); }}
+          onLog={handleLogVariation}
+          onAdd={handleAddVariation}
+        />
+        {phase === "pick" && (
+          <button type="button" onClick={onCancel} className="link mt-5">
+            Cancel
+          </button>
+        )}
+      </div>
     </div>
   );
 }

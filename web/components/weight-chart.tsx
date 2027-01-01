@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { InfoTip } from "./info-tip";
+import { useWide } from "@/lib/look/use-wide";
+import { Choice, Facts, Part } from "./look/parts";
 
 interface TrendPoint {
   date: string;
@@ -44,6 +46,7 @@ export function WeightChart() {
   const [days, setDays] = useState(30);
   const [showWeight, setShowWeight] = useState(true);
   const [showBf, setShowBf] = useState(true);
+  const wide = useWide();
 
   useEffect(() => {
     fetch(`/api/nutrition/weight-trend?days=${days}`)
@@ -54,17 +57,18 @@ export function WeightChart() {
 
   if (!data || data.trend.length === 0) {
     return (
-      <div className="bg-surface rounded-2xl border border-border p-4">
-        <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">Weight Trend</h3>
-        <p className="text-sm text-text-muted">No weigh-in data yet. Close a day with a weigh-in to start tracking.</p>
-      </div>
+      <Part title="Weight">
+        <p className="text-soft">No weigh-in data yet. Close a day with a weigh-in to start tracking.</p>
+      </Part>
     );
   }
 
   const { trend, projection, current, goal } = data;
 
-  // Chart dimensions
-  const W = 600, H = 220, PAD_L = 45, PAD_R = 40, PAD_T = 15, PAD_B = 30;
+  // One unit is about one pixel, so the letters keep their size on a phone.
+  const [W, H] = wide ? [1200, 340] : [342, 260];
+  const PAD_L = wide ? 50 : 36, PAD_R = wide ? 50 : 38, PAD_T = 18, PAD_B = 34;
+  const LETTERS = wide ? 15 : 13;
   const chartW = W - PAD_L - PAD_R;
   const chartH = H - PAD_T - PAD_B;
 
@@ -143,203 +147,127 @@ export function WeightChart() {
   }
 
   // X-axis labels
-  const xLabelInterval = Math.max(1, Math.floor(totalPoints / 5));
+  const xLabelInterval = Math.max(1, Math.ceil(totalPoints / (wide ? 8 : 3)));
   const shortDate = (d: string) => {
-    const dateStr = d.includes("T") ? d : d + "T12:00:00";
-    const dt = new Date(dateStr);
-    if (isNaN(dt.getTime())) return d.substring(0, 10);
+    // A day comes as "2026-04-14", or in words as "Tue Apr 14 2026".
+    const dt = /^\d{4}-/.test(d) ? new Date(`${d.slice(0, 10)}T12:00:00`) : new Date(d.slice(0, 15));
+    if (isNaN(dt.getTime())) return "";
     return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
+  const shown = trend.length + projection.length;
+  // The last day is written when the one before it leaves room.
+  const dated = allDates.map((_, i) => (i === shown - 1 ? (shown - 1) % xLabelInterval > xLabelInterval * 0.6 : i % xLabelInterval === 0));
+
   return (
-    <div className="bg-surface rounded-2xl border border-border p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center">
-          Weight Trend
+    <Part
+      title={
+        <>
+          Weight
           <InfoTip text="Track daily weigh-ins vs 7-day average. Dashed line shows projected weight if current rate continues. Goal line is your target." />
-        </h3>
-        <div className="flex gap-1 items-center">
-          <button
-            onClick={() => setShowWeight(!showWeight)}
-            className={`px-2 py-0.5 text-[10px] rounded ${showWeight ? "bg-teal-dim text-white" : "bg-surface-elevated text-text-secondary"}`}
-          >
-            Weight
-          </button>
-          <button
-            onClick={() => setShowBf(!showBf)}
-            className={`px-2 py-0.5 text-[10px] rounded ${showBf ? "bg-orange-600 text-white" : "bg-surface-elevated text-text-secondary"}`}
-          >
-            BF%
-          </button>
-          {[30, 60, 90].map((d) => (
-            <button
-              key={d}
-              onClick={() => setDays(d)}
-              className={`px-2 py-0.5 text-[10px] rounded ${days === d ? "bg-teal-dim text-white" : "bg-surface-elevated text-text-secondary"}`}
-            >
-              {d}d
+        </>
+      }
+      action={
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <div role="group" aria-label="Lines" className="flex gap-2">
+            <button type="button" aria-pressed={showWeight} onClick={() => setShowWeight(!showWeight)} className="chip">
+              Weight
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Stats row */}
-      <div className="flex items-center gap-3 mb-3 text-xs flex-wrap">
-        <div className="flex items-center gap-1.5">
-          <span className="text-text-secondary">Now:</span>
-          <span className="text-text font-semibold">{current.weight.toFixed(1)} kg</span>
-          {current.bfPct != null && (
-            <span className="text-warning">({current.bfPct.toFixed(1)}%)</span>
-          )}
-        </div>
-        {goal.targetWeight && (
-          <>
-            <span className="text-text-faint">|</span>
-            <div className="flex items-center gap-1.5">
-              <span className="text-text-secondary">Goal:</span>
-              <span className="text-success font-semibold">{goal.targetWeight.toFixed(1)} kg</span>
-              {goal.targetBf && <span className="text-warning">({goal.targetBf}%)</span>}
-            </div>
-          </>
-        )}
-        {goal.fatToLose != null && goal.fatToLose > 0 && (
-          <>
-            <span className="text-text-faint">|</span>
-            <span className="text-warm">{goal.fatToLose.toFixed(1)} kg to go</span>
-          </>
-        )}
-        {goal.weeklyRateLoss != null && (
-          <>
-            <span className="text-text-faint">|</span>
-            <span className="text-text-muted">{goal.weeklyRateLoss} kg/wk</span>
-          </>
-        )}
-      </div>
-
-      {/* Progress bar */}
-      {goal.progressPct != null && (
-        <div className="mb-3">
-          <div className="flex justify-between text-[10px] text-text-muted mb-1">
-            <span>Progress</span>
-            <span>{goal.progressPct}%{goal.daysRemaining != null && goal.daysRemaining > 0 && ` · ${goal.daysRemaining}d left`}</span>
+            <button type="button" aria-pressed={showBf} onClick={() => setShowBf(!showBf)} className="chip">
+              Body fat
+            </button>
           </div>
-          <div className="h-1.5 bg-surface-elevated rounded-full overflow-hidden">
-            <div
-              className="h-full bg-success rounded-full transition-all duration-500"
-              style={{ width: `${Math.max(goal.progressPct, 2)}%` }}
-            />
-          </div>
+          <Choice name="Days" options={[30, 60, 90].map((d) => ({ key: d, label: `${d}d` }))} value={days} onChange={setDays} />
         </div>
-      )}
+      }
+    >
+      <Facts
+        className="mb-6 md:gap-x-14"
+        facts={[
+          { name: "Now", value: current.weight.toFixed(1), unit: "kg", under: current.bfPct != null && `${current.bfPct.toFixed(1)}% body fat` },
+          ...(goal.targetWeight ? [{ name: "Goal", value: goal.targetWeight.toFixed(1), unit: "kg", under: goal.targetBf && `${goal.targetBf}% body fat` }] : []),
+          ...(goal.fatToLose != null && goal.fatToLose > 0 ? [{ name: "To go", value: goal.fatToLose.toFixed(1), unit: "kg" }] : []),
+          ...(goal.weeklyRateLoss != null ? [{ name: "A week", value: goal.weeklyRateLoss, unit: "kg" }] : []),
+          ...(goal.progressPct != null
+            ? [{ name: "Progress", value: `${goal.progressPct}%`, under: goal.daysRemaining != null && goal.daysRemaining > 0 && `${goal.daysRemaining} days left` }]
+            : []),
+        ]}
+      />
 
-      {/* SVG Chart */}
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
-        {/* Weight grid lines (left axis) */}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight over time" className="h-auto w-full tnum">
         {yTicks.map((v) => (
           <g key={`wt-${v}`}>
-            <line x1={PAD_L} y1={yWeight(v)} x2={W - PAD_R} y2={yWeight(v)} stroke="#1E293B" strokeWidth={1} />
+            <line x1={PAD_L} y1={yWeight(v)} x2={W - PAD_R} y2={yWeight(v)} stroke="var(--line)" strokeWidth={1} />
             {showWeight && (
-              <text x={PAD_L - 5} y={yWeight(v) + 3} textAnchor="end" fill="#64748B" fontSize={9}>
+              <text x={PAD_L - 8} y={yWeight(v) + LETTERS * 0.35} textAnchor="end" fill="var(--on)" fontSize={LETTERS}>
                 {v.toFixed(step < 1 ? 1 : 0)}
               </text>
             )}
           </g>
         ))}
 
-        {/* BF% axis (right side) */}
         {hasBf && bfTicks.map((v) => (
-          <text key={`bf-${v}`} x={W - PAD_R + 5} y={yBf(v) + 3} textAnchor="start" fill="#FB923C" fontSize={8} opacity={0.5}>
+          <text key={`bf-${v}`} x={W - PAD_R + 8} y={yBf(v) + LETTERS * 0.35} fill="var(--soft)" fontSize={LETTERS}>
             {v}%
           </text>
         ))}
 
-        {/* Goal weight line */}
+        {/* The goals */}
         {showWeight && goalWeightY != null && (
-          <>
-            <line x1={PAD_L} y1={goalWeightY} x2={W - PAD_R} y2={goalWeightY}
-              stroke="#10B981" strokeWidth={1} strokeDasharray="4 3" opacity={0.5} />
-            <text x={PAD_L + 3} y={goalWeightY - 4} fill="#10B981" fontSize={8} opacity={0.7}>goal {goal.targetWeight}kg</text>
-          </>
+          <line x1={PAD_L} y1={goalWeightY} x2={W - PAD_R} y2={goalWeightY} stroke="var(--bread)" strokeWidth={2} strokeDasharray="2 6" strokeLinecap="round" />
         )}
-
-        {/* Goal BF% line */}
         {goalBfY != null && (
-          <line x1={PAD_L} y1={goalBfY} x2={W - PAD_R} y2={goalBfY}
-            stroke="#FB923C" strokeWidth={1} strokeDasharray="2 3" opacity={0.3} />
+          <line x1={PAD_L} y1={goalBfY} x2={W - PAD_R} y2={goalBfY} stroke="var(--soft)" strokeWidth={1.5} strokeDasharray="1 6" strokeLinecap="round" />
         )}
 
-        {/* Projection line (dashed) */}
-        {showWeight && projPath && (
-          <path d={projPath} fill="none" stroke="#3B82F6" strokeWidth={1.5} strokeDasharray="6 4" opacity={0.5} />
+        {/* Where the measured days end */}
+        {projection.length > 0 && (
+          <line x1={xScale(trend.length - 1)} y1={PAD_T} x2={xScale(trend.length - 1)} y2={H - PAD_B} stroke="var(--line)" strokeWidth={1.5} strokeDasharray="3 4" />
         )}
 
-        {/* BF% projection (dashed) */}
-        {hasBf && bfProjPath && (
-          <path d={bfProjPath} fill="none" stroke="#FB923C" strokeWidth={1} strokeDasharray="4 3" opacity={0.3} />
-        )}
+        {/* What comes if nothing changes */}
+        {hasBf && bfProjPath && <path d={bfProjPath} fill="none" stroke="var(--soft)" strokeWidth={2} strokeDasharray="7 6" />}
+        {showWeight && projPath && <path d={projPath} fill="none" stroke="var(--green)" strokeWidth={3} strokeDasharray="8 7" />}
 
-        {/* 7-day average line */}
-        {showWeight && avgPath && (
-          <path d={avgPath} fill="none" stroke="#3B82F6" strokeWidth={2} opacity={0.8} />
-        )}
+        {/* What was measured */}
+        {hasBf && bfPath && <path d={bfPath} fill="none" stroke="var(--soft)" strokeWidth={2.5} strokeLinejoin="round" />}
+        {showWeight && trend.map((t, i) => <circle key={i} cx={xScale(i)} cy={yWeight(t.weight)} r={wide ? 4 : 2.6} fill="var(--bread)" />)}
+        {showWeight && avgPath && <path d={avgPath} fill="none" stroke="var(--green)" strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
 
-        {/* BF% line */}
-        {hasBf && bfPath && (
-          <path d={bfPath} fill="none" stroke="#FB923C" strokeWidth={1.5} opacity={0.6} />
-        )}
-
-        {/* Weight dots */}
-        {showWeight && trend.map((t, i) => (
-          <circle key={t.date} cx={xScale(i)} cy={yWeight(t.weight)} r={2.5} fill="#94A3B8" opacity={0.6} />
-        ))}
-
-        {/* X-axis dates */}
         {allDates.map((d, i) =>
-          i % xLabelInterval === 0 || i === allDates.length - 1 ? (
-            <text key={`x-${d}`} x={xScale(i)} y={H - 5} textAnchor="middle" fill="#64748B" fontSize={9}>
+          dated[i] ? (
+            <text
+              key={i}
+              x={xScale(i)}
+              y={H - 8}
+              textAnchor={i === 0 ? "start" : i === shown - 1 ? "end" : "middle"}
+              fill="var(--on)"
+              fontSize={LETTERS}
+            >
               {shortDate(d)}
             </text>
           ) : null,
         )}
-
-        {/* Divider between historical and projection */}
-        {projection.length > 0 && (
-          <line x1={xScale(trend.length - 1)} y1={PAD_T} x2={xScale(trend.length - 1)} y2={H - PAD_B}
-            stroke="#334155" strokeWidth={1} strokeDasharray="2 2" />
-        )}
       </svg>
 
-      {/* Legend */}
-      <div className="flex items-center justify-between mt-2 text-[10px] text-text-muted">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1">
-            <div className="w-2 h-2 rounded-full bg-text-secondary" />
-            <span>Daily</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div className="w-4 h-0.5 bg-teal rounded" />
-            <span>7d Avg</span>
-          </div>
-          {projection.length > 0 && (
-            <div className="flex items-center gap-1">
-              <div className="w-4 h-0 border-t border-dashed border-teal opacity-50" />
-              <span>Projected</span>
-            </div>
-          )}
-          {hasBf && (
-            <div className="flex items-center gap-1">
-              <div className="w-4 h-0.5 bg-warm rounded opacity-60" />
-              <span>BF%</span>
-            </div>
-          )}
-          {goalWeightY != null && (
-            <div className="flex items-center gap-1">
-              <div className="w-4 h-0 border-t border-dashed border-emerald-500 opacity-50" />
-              <span>Goal</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[16px] text-soft">
+        {showWeight && <Sign words="Each day"><circle cx="14" cy="6" r="4" fill="var(--bread)" /></Sign>}
+        {showWeight && <Sign words="Average of 7 days"><path d="M2 6h24" stroke="var(--green)" strokeWidth="4" strokeLinecap="round" /></Sign>}
+        {showWeight && projection.length > 0 && <Sign words="Projected"><path d="M1 6h26" stroke="var(--green)" strokeWidth="3" strokeDasharray="7 3" /></Sign>}
+        {hasBf && <Sign words="Body fat"><path d="M2 6h24" stroke="var(--soft)" strokeWidth="2.5" /></Sign>}
+        {showWeight && goalWeightY != null && <Sign words="Goal"><path d="M2 6h24" stroke="var(--bread)" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" /></Sign>}
+      </ul>
+    </Part>
+  );
+}
+
+function Sign({ words, children }: { words: string; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-2">
+      <svg width="28" height="12" viewBox="0 0 28 12" aria-hidden="true">
+        {children}
+      </svg>
+      {words}
+    </li>
   );
 }

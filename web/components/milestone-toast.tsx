@@ -44,25 +44,13 @@ export function MilestoneToast() {
   const current = queue[0];
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-label={`Milestone achieved: ${current.label}`}
-      className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-surface-elevated border-2 border-warm/50 rounded-xl shadow-2xl px-5 py-3 flex items-center gap-3 max-w-[90vw]"
-    >
-      <span aria-hidden="true" className="text-2xl">🏆</span>
-      <div className="flex flex-col">
-        <span className="t-caption text-warm font-semibold uppercase tracking-wider">
-          Achievement unlocked
-        </span>
-        <span className="t-body text-text">{current.label}</span>
-      </div>
-      <button
-        onClick={() => setQueue((q) => q.slice(1))}
-        aria-label="Dismiss achievement"
-        className="t-caption text-text-faint hover:text-text-secondary w-6 h-6 flex items-center justify-center ml-2"
-      >
-        ×
+    <div role="status" aria-live="polite" aria-label={`Milestone achieved: ${current.label}`} className="toast" style={{ zIndex: 95, background: "var(--hot)" }}>
+      <p>
+        Milestone reached
+        <span className="block font-[650]">{current.label}</span>
+      </p>
+      <button type="button" onClick={() => setQueue((q) => q.slice(1))} aria-label="Dismiss achievement" className="link">
+        Close
       </button>
     </div>
   );

@@ -55,8 +55,8 @@ test.describe("First-run onboarding gate", () => {
     // Fields have defaults, just click submit
     await page.getByRole("button", { name: "Calculate My Targets" }).click();
 
-    // Should redirect to dashboard and show "Today"
+    // Should redirect to dashboard and show the day
     await page.waitForURL("**/dashboard**", { timeout: 15000 });
-    await expect(page.getByText("Today", { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("day-title")).toHaveText(/^[\d,]+ (left|over)$/, { timeout: 10000 });
   });
 });

@@ -89,81 +89,55 @@ export function SetupClient({ garminEnabled }: Props) {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <div className="max-w-lg w-full space-y-8">
-        <div>
-          <h1 className="text-3xl font-bold">MacroEngine Setup</h1>
-          <p className="text-text-secondary mt-2">Connect your Garmin account to get started.</p>
-        </div>
+    <main className="flex flex-1 flex-col">
+      <div className="edge pb-8 pt-3 md:pt-9">
+        <h1 className="title">Connect Garmin</h1>
+        <p className="mt-2.5 max-w-[60ch]">Your steps, runs and weight come from there, and your targets follow them.</p>
+      </div>
 
+      <div className="floor edge flex-1 pb-16 pt-9">
         {garminEnabled ? (
-          <>
-            <div className="bg-surface rounded-xl p-6 border border-border space-y-4">
-              <h2 className="text-lg font-semibold">Step 1: Sign into Garmin</h2>
-              <p className="text-sm text-text-secondary">
-                Click the button below, sign in, then copy the URL from the page you land on.
-              </p>
-              <a
-                href={GARMIN_SSO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block bg-teal-dim text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-teal"
-              >
-                Sign into Garmin
+          <ol className="rows max-w-[760px]">
+            <li className="pb-9">
+              <h2 className="text-[22px]">1. Sign in to Garmin</h2>
+              <p className="mb-5 mt-1 text-soft">Press the button, sign in, then copy the address of the page you land on.</p>
+              <a href={GARMIN_SSO_URL} target="_blank" rel="noopener noreferrer" className="btn hot">
+                Sign in to Garmin
               </a>
-            </div>
-
-            <div className="bg-surface rounded-xl p-6 border border-border space-y-4">
-              <h2 className="text-lg font-semibold">Step 2: Paste the URL</h2>
-              <p className="text-sm text-text-secondary">
-                After signing in, copy the URL from your browser (it contains a ticket=ST-...
-                parameter).
-              </p>
+            </li>
+            <li className="pt-9">
+              <h2 className="text-[22px]">2. Paste the address</h2>
+              <p className="mb-5 mt-1 text-soft">It has a part that begins with ticket=ST-.</p>
               <input
                 type="text"
+                aria-label="The address after the sign-in"
                 value={ticketUrl}
                 onChange={(e) => setTicketUrl(e.target.value)}
                 placeholder="https://sso.garmin.com/sso/embed?ticket=ST-..."
-                className="w-full bg-surface-elevated border border-border-glow rounded-lg px-3 py-2 text-sm"
+                className="field"
               />
-              <button
-                onClick={exchangeTicket}
-                disabled={status === "loading"}
-                className="bg-teal-dim text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-teal disabled:opacity-50"
-              >
+              <button type="button" onClick={exchangeTicket} disabled={status === "loading"} className="btn mt-5">
                 {status === "loading" ? "Connecting..." : "Connect Garmin"}
               </button>
-
               {message && (
-                <p
-                  className={`text-sm ${
-                    status === "success"
-                      ? "text-green-400"
-                      : status === "error"
-                        ? "text-danger"
-                        : "text-text-secondary"
-                  }`}
-                >
+                <p role="status" className={`note mt-5 ${status === "success" ? "good" : status === "error" ? "alarm" : ""}`}>
                   {message}
                 </p>
               )}
-            </div>
-          </>
+            </li>
+          </ol>
         ) : (
-          <div className="bg-surface rounded-xl p-6 border border-border space-y-2 opacity-60">
-            <h2 className="text-lg font-semibold text-text-muted">Garmin Connect</h2>
-            <p className="text-sm text-text-muted">
-              Garmin integration is disabled. Set <code className="text-xs bg-surface-elevated px-1.5 py-0.5 rounded">GARMIN_AUTH_PROXY_URL</code> in
-              your .env to enable.
+          <div className="note max-w-[66ch]">
+            <p className="font-[650]">Garmin is switched off</p>
+            <p className="text-soft">
+              Set <code className="text-on">GARMIN_AUTH_PROXY_URL</code> in your .env to enable it.
             </p>
           </div>
         )}
 
-        <div className="text-center">
-          <a href="/dashboard" className="text-sm text-text-muted hover:text-text">
-            Skip for now (no Garmin data)
-          </a>
-        </div>
+        <a href="/dashboard" className="link mt-10 inline-block">
+          Skip for now (no Garmin data)
+        </a>
       </div>
     </main>
   );

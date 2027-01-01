@@ -5,6 +5,7 @@ import type { Ingredient } from "@/lib/portion-solver";
 import { computeItemMacros, isCountBased, gramsToCount, countToGrams } from "@/lib/portion-solver";
 import { MacroPreviewBars } from "./macro-preview-bars";
 import { InfoTip } from "./info-tip";
+import { Round } from "./look/parts";
 
 export interface PortionEntry {
   ingredient: Ingredient;
@@ -23,6 +24,11 @@ interface CompositionViewProps {
   onBulkScale?: (factor: number) => void;
   logging: boolean;
   slotLabel: string;
+  /** The food that the two round buttons change. */
+  picked?: string;
+  onPick: (id: string) => void;
+  /** Buttons that stand over the list of foods. */
+  tools?: React.ReactNode;
 }
 
 const INCREMENTS: Record<string, number> = {
@@ -33,7 +39,7 @@ const INCREMENTS: Record<string, number> = {
 export function CompositionView({
   portions, budget, isFuture = false,
   onPortionChange, onRemove, onLog, onSavePreset, onCancel, onBulkScale,
-  logging, slotLabel,
+  logging, slotLabel, picked, onPick, tools,
 }: CompositionViewProps) {
   const [linked, setLinked] = useState(true);
   const [weighMethod, setWeighMethod] = useState<"raw" | "cooked" | "">("");
@@ -78,135 +84,137 @@ export function CompositionView({
 
   if (portions.length === 0) {
     return (
-      <div className="text-center py-4">
-        <p className="text-xs text-text-muted">Select ingredients above to start composing.</p>
+      <div>
+        <p className="mb-4 text-soft">There is no food in it yet.</p>
+        <div className="flex flex-wrap gap-3">
+          {tools}
+          <button type="button" onClick={onCancel} className="link">
+            Cancel
+          </button>
+        </div>
       </div>
     );
   }
 
+  const current = portions.find((p) => p.ingredient.id === picked) ?? portions[0];
+  const counted = isCountBased(current.ingredient);
+  const amount = counted ? gramsToCount(current.ingredient, current.grams) : Math.round(current.grams);
+  const options = { notes: notes || undefined, weigh_method: weighMethod || undefined };
+
   return (
-    <div className="space-y-3">
-      {/* Macro preview bars */}
-      <MacroPreviewBars current={totals} budget={budget} />
-
-      {/* Mode toggle row */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setLinked(!linked)}
-            className={`text-[10px] px-2 py-1 rounded-full font-medium transition-colors ${
-              linked
-                ? "bg-warm-bg border border-warm-dim text-warm"
-                : "bg-transparent border border-border-glow text-text-muted"
-            }`}
-            title={linked ? "Portions scale together" : "Adjust each independently"}
-          >
-            {linked ? "🔗 Linked" : "⚡ Free"}
-          </button>
-          <InfoTip text="Linked: changing one portion scales all others proportionally (keeps composition). Free: adjust each ingredient independently." />
-        </div>
-
-        {/* Weigh method selector */}
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] text-text-muted">Weighed:</span>
-          {(["raw", "cooked"] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => setWeighMethod(weighMethod === m ? "" : m)}
-              className={`text-[10px] px-2 py-0.5 rounded-full font-medium transition-colors ${
-                weighMethod === m
-                  ? "bg-teal-bg border border-teal-dim text-teal"
-                  : "bg-transparent border border-border-glow text-text-muted"
-              }`}
-            >
-              {m}
-            </button>
-          ))}
+    <div>
+      {/* The food that is yellow in the picture */}
+      <div className="flex items-center justify-between gap-5">
+        <label className="min-w-0">
+          <span className="block truncate text-[15px]">{current.ingredient.name}</span>
+          <span className="flex items-baseline gap-1.5">
+            <input
+              type="number"
+              aria-label={`Amount of ${current.ingredient.name}`}
+              value={amount}
+              onChange={(e) => {
+                const val = parseFloat(e.target.value) || 0;
+                handleInputChange(current.ingredient.id, Math.max(5, counted ? countToGrams(current.ingredient, val) : val));
+              }}
+              style={{ width: `${Math.max(2, String(amount).length) * 0.58 + 0.04}em` }}
+              className="big appearance-none border-b-2 border-line bg-transparent text-[32px] focus:border-hot focus:outline-none [&::-webkit-inner-spin-button]:hidden"
+            />
+            <span className="big text-[32px]">{counted ? current.ingredient.unit : "g"}</span>
+          </span>
+        </label>
+        <div className="flex gap-4">
+          <Round sign="less" aria-label={`Less ${current.ingredient.name}`} onClick={() => adjust(current.ingredient.id, -1)} />
+          <Round sign="more" aria-label={`More ${current.ingredient.name}`} onClick={() => adjust(current.ingredient.id, 1)} />
         </div>
       </div>
 
-      {/* Ingredient rows */}
-      <div className="space-y-1">
+      <div className="mt-6 border-t-[1.5px] border-line pt-5">
+        <MacroPreviewBars current={totals} budget={budget} />
+      </div>
+
+      <div className="mt-8 flex flex-wrap gap-3">{tools}</div>
+
+      {/* Every food, and a touch makes it the one that changes */}
+      <ul className="rows mt-4">
         {portions.map(({ ingredient: ing, grams }) => {
-          const macros = computeItemMacros(ing, grams);
-          const countBased = isCountBased(ing);
-          const displayCount = countBased ? gramsToCount(ing, grams) : null;
-
+          const m = computeItemMacros(ing, grams);
+          const on = ing.id === current.ingredient.id;
           return (
-            <div key={ing.id} className="flex items-center gap-2 bg-base/50 rounded-md px-2 py-1.5">
-              <span className="text-sm text-text truncate flex-1 min-w-0">{ing.name}</span>
-
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  onClick={() => adjust(ing.id, -1)}
-                  className="w-6 h-6 rounded bg-surface-elevated text-text-secondary hover:text-white text-xs flex items-center justify-center"
-                >-</button>
-                <input
-                  type="number"
-                  value={countBased ? displayCount ?? 0 : grams}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value) || 0;
-                    const newGrams = countBased ? countToGrams(ing, val) : val;
-                    handleInputChange(ing.id, Math.max(5, newGrams));
-                  }}
-                  className="w-14 bg-surface-elevated border border-border-glow rounded text-center text-xs py-1"
-                />
-                <span className="text-[10px] text-text-muted w-4">
-                  {countBased ? ing.unit : "g"}
-                </span>
-                <button
-                  onClick={() => adjust(ing.id, 1)}
-                  className="w-6 h-6 rounded bg-surface-elevated text-text-secondary hover:text-white text-xs flex items-center justify-center"
-                >+</button>
-              </div>
-
-              <span className="text-[10px] text-text-muted w-10 text-right shrink-0">{Math.round(macros.calories)}</span>
-              <span className="text-[10px] text-warm w-8 text-right shrink-0">{Math.round(macros.protein)}P</span>
-
+            <li key={ing.id} className="flex items-center gap-4">
               <button
-                onClick={() => onRemove(ing.id)}
-                className="text-text-faint hover:text-danger text-xs shrink-0"
-              >x</button>
-            </div>
+                type="button"
+                aria-pressed={on}
+                onClick={() => onPick(ing.id)}
+                className="flex min-h-[52px] min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 py-2 text-left"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span aria-hidden="true" className={`h-4 w-4 flex-none rounded-[4px] ${on ? "bg-hot" : "bg-green"}`} />
+                  <span className={`min-w-0 break-words ${on ? "font-[650]" : ""}`}>{ing.name}</span>
+                </span>
+                <span className="text-[16px] text-soft tnum">
+                  {isCountBased(ing) ? `${gramsToCount(ing, grams)} ${ing.unit}` : `${Math.round(grams)} g`}, {Math.round(m.calories)} kcal, {Math.round(m.protein)}P
+                </span>
+              </button>
+              <button type="button" onClick={() => onRemove(ing.id)} aria-label={`Take out ${ing.name}`} className="flex h-11 w-9 flex-none items-center justify-center text-soft hover:text-on">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M1.5 1.5l11 11M12.5 1.5l-11 11" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+              </button>
+            </li>
           );
         })}
+      </ul>
+
+      <div className="mt-7 flex flex-wrap items-end gap-x-10 gap-y-5">
+        <div>
+          <p className="mb-2 flex items-center gap-1 text-[15px] text-soft">
+            One food changes
+            <InfoTip text="Linked: changing one portion scales all others proportionally (keeps composition). Free: adjust each ingredient independently." />
+          </p>
+          <div className="flex gap-2">
+            <button type="button" aria-pressed={linked} onClick={() => setLinked(true)} className="chip" title="Portions scale together">
+              Linked
+            </button>
+            <button type="button" aria-pressed={!linked} onClick={() => setLinked(false)} className="chip" title="Adjust each independently">
+              Free
+            </button>
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-[15px] text-soft">Weighed</p>
+          <div className="flex gap-2">
+            {(["raw", "cooked"] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={weighMethod === m} onClick={() => setWeighMethod(weighMethod === m ? "" : m)} className="chip">
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Notes field */}
-      <div>
-        <input
-          type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Notes (optional: e.g. 'rushed', 'ate out', 'hungry')"
-          className="w-full bg-surface-elevated/50 border border-border rounded-md px-3 py-1.5 text-xs text-text placeholder-text-faint focus:outline-none focus:border-teal-dim"
-          maxLength={200}
-        />
-      </div>
+      <input
+        type="text"
+        aria-label="Notes"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder="Notes, for example hungry or ate out"
+        className="field mt-6"
+        maxLength={200}
+      />
 
-      {/* Totals */}
-      <div className="flex justify-between text-xs bg-surface-elevated/50 rounded-md px-3 py-2">
-        <span className="text-text-secondary">Meal total</span>
-        <span className="text-text font-medium">
-          {Math.round(totals.calories)} kcal
-          <span className="text-warm ml-1">{Math.round(totals.protein)}P</span>
-          <span className="text-indigo ml-1">{Math.round(totals.carbs)}C</span>
-          <span className="text-lime ml-1">{Math.round(totals.fat)}F</span>
-        </span>
-      </div>
-
-      {/* Save preset prompt */}
       {showSavePrompt && (
-        <div className="flex gap-2 items-center bg-warm-bg/50 border border-warm-dim rounded-lg p-2">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <input
             type="text"
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}
             placeholder="Preset name"
-            className="flex-1 bg-surface-elevated border border-border-glow rounded-md px-2 py-1.5 text-xs text-text focus:outline-none focus:border-warm"
+            aria-label="Preset name"
+            className="field min-w-[200px] flex-1 basis-0"
             autoFocus
           />
           <button
+            type="button"
             onClick={() => {
               if (presetName.trim()) {
                 onSavePreset(presetName.trim());
@@ -214,54 +222,38 @@ export function CompositionView({
                 setPresetName("");
               }
             }}
-            className="text-xs bg-warm hover:bg-warm-light text-white px-3 py-1.5 rounded-md font-medium"
+            className="btn"
           >
             Save
           </button>
-          <button
-            onClick={() => { setShowSavePrompt(false); setPresetName(""); }}
-            className="text-xs text-text-muted hover:text-text px-2"
-          >
+          <button type="button" onClick={() => { setShowSavePrompt(false); setPresetName(""); }} className="link">
             Cancel
           </button>
         </div>
       )}
 
-      {/* Actions */}
-      <div className="flex gap-2">
-        {isFuture ? (
-          <button
-            onClick={() => onLog({ notes: notes || undefined, weigh_method: weighMethod || undefined, planned: true })}
-            disabled={logging || portions.length === 0}
-            className="flex-1 bg-warm hover:bg-warm-light text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors"
-          >
-            {logging ? "Planning..." : `📅 Plan ${slotLabel}`}
-          </button>
-        ) : (
-          <button
-            onClick={() => onLog({ notes: notes || undefined, weigh_method: weighMethod || undefined })}
-            disabled={logging || portions.length === 0}
-            className="flex-1 bg-teal-dim hover:bg-teal text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors"
-          >
-            {logging ? "Logging..." : `Log to ${slotLabel}`}
-          </button>
-        )}
+      <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <button
+          type="button"
+          onClick={() => onLog(isFuture ? { ...options, planned: true } : options)}
+          disabled={logging}
+          className="btn hot min-w-[190px] max-md:w-full"
+        >
+          {isFuture ? (logging ? "Planning..." : `Plan ${slotLabel}`) : logging ? "Logging..." : `Log to ${slotLabel}`}
+        </button>
         {!showSavePrompt && (
           <button
+            type="button"
             onClick={() => {
-              const suggested = portions.slice(0, 3).map((p) => p.ingredient.name).join(" + ");
-              setPresetName(suggested);
+              setPresetName(portions.slice(0, 3).map((p) => p.ingredient.name).join(" + "));
               setShowSavePrompt(true);
             }}
-            className="px-3 py-2.5 text-xs text-warm border border-warm-dim rounded-lg hover:bg-warm-bg transition-colors"
+            className="ghost"
           >
-            Save Preset
+            Save preset
           </button>
         )}
-        <button
-          onClick={onCancel}
-          className="px-3 py-2.5 text-xs text-text-muted hover:text-text transition-colors"
-        >
+        <button type="button" onClick={onCancel} className="link">
           Cancel
         </button>
       </div>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { InfoTip } from "./info-tip";
+import { Round } from "./look/parts";
 
 interface Routine {
   hevy_title: string;
@@ -77,75 +78,49 @@ export function ActivitySelector({
     .reduce((s, r) => s + r.avg_calories, 0);
   const totalActivityCals = selectedCals + (run ? 200 : 0);
 
+  const walk = (n: number) => {
+    setSteps(n);
+    save({ run_enabled: run, selected_workouts: [...workouts], expected_steps: n });
+  };
+
   return (
-    <div className="bg-surface rounded-2xl border border-border p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider flex items-center">
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-5">
+        <h3 className="flex items-center text-[20px]">
           Activity
           <InfoTip text="Toggle today's planned activities. Each adds its average calories to your daily target, giving you more food budget on training days." />
         </h3>
-        <div className="flex items-center gap-2">
-          {totalActivityCals > 0 && (
-            <span className="text-xs text-success font-medium">+{totalActivityCals} kcal</span>
-          )}
+        <p role="status" className="tnum">
           {lastDelta && (
-            <span className={`text-[10px] px-2 py-0.5 rounded-full animate-pulse ${
-              lastDelta.cals > 0 ? "bg-teal-bg text-success" : "bg-red-950 text-danger"
-            }`}>
+            <span className={lastDelta.cals > 0 ? "text-green" : "text-alarm"}>
               {lastDelta.cals > 0 ? "+" : ""}{lastDelta.cals} from {lastDelta.label}
             </span>
           )}
-        </div>
+          {lastDelta && totalActivityCals > 0 && ", "}
+          {totalActivityCals > 0 && <span className="text-green">+{totalActivityCals} kcal</span>}
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {/* Run toggle */}
-        <button
-          onClick={toggleRun}
-          disabled={disabled}
-          className={`px-4 py-2.5 text-xs rounded-lg border transition-colors min-h-[44px] ${
-            run
-              ? "bg-teal-bg border-teal-dim text-teal"
-              : "bg-surface-elevated border-border-glow text-text-muted hover:text-text"
-          } disabled:opacity-50`}
-        >
+        <button type="button" onClick={toggleRun} disabled={disabled} aria-pressed={run} className="chip">
           Run {run ? "ON" : "OFF"}
-          {autoDetected?.run && <span className="ml-1 text-[8px] px-1 py-0.5 rounded bg-emerald-800 text-teal uppercase">auto</span>}
+          {autoDetected?.run && <span className="text-[15px] font-[450]">found by itself</span>}
         </button>
-
-        {/* Gym workout chips */}
         {routines.map((r) => (
-          <button
-            key={r.hevy_title}
-            onClick={() => toggleWorkout(r.hevy_title, r.avg_calories)}
-            disabled={disabled}
-            className={`px-4 py-2.5 text-xs rounded-lg border transition-colors min-h-[44px] ${
-              workouts.has(r.hevy_title)
-                ? "bg-teal-bg border-teal-dim text-teal-light"
-                : "bg-surface-elevated border-border-glow text-text-muted hover:text-text"
-            } disabled:opacity-50`}
-          >
+          <button key={r.hevy_title} type="button" onClick={() => toggleWorkout(r.hevy_title, r.avg_calories)} disabled={disabled} aria-pressed={workouts.has(r.hevy_title)} className="chip">
             {r.hevy_title}
-            <span className="text-[10px] ml-1 opacity-60">~{r.avg_calories}cal</span>
-            {autoDetected?.gym.includes(r.hevy_title) && <span className="ml-1 text-[8px] px-1 py-0.5 rounded bg-blue-800 text-teal-light uppercase">auto</span>}
+            <span className="text-[15px] font-[450] tnum">
+              ~{r.avg_calories} kcal{autoDetected?.gym.includes(r.hevy_title) && ", found by itself"}
+            </span>
           </button>
         ))}
+      </div>
 
-        {/* Step override */}
-        <div className="flex items-center gap-1.5 ml-auto">
-          <span className="text-[10px] text-text-muted">Steps:</span>
-          <button
-            onClick={() => { const n = steps - 1000; setSteps(n); save({ run_enabled: run, selected_workouts: [...workouts], expected_steps: n }); }}
-            disabled={disabled}
-            className="w-9 h-9 rounded-lg bg-surface-elevated text-text-secondary text-sm flex items-center justify-center disabled:opacity-50 hover:bg-surface-hover"
-          >-</button>
-          <span className="text-xs text-text w-12 text-center tabular-nums">{steps.toLocaleString()}</span>
-          <button
-            onClick={() => { const n = steps + 1000; setSteps(n); save({ run_enabled: run, selected_workouts: [...workouts], expected_steps: n }); }}
-            disabled={disabled}
-            className="w-9 h-9 rounded-lg bg-surface-elevated text-text-secondary text-sm flex items-center justify-center disabled:opacity-50 hover:bg-surface-hover"
-          >+</button>
-        </div>
+      <div className="mt-5 flex items-center gap-3">
+        <span>Steps</span>
+        <Round sign="less" quiet aria-label="1,000 steps less" disabled={disabled} onClick={() => walk(steps - 1000)} />
+        <span className="w-[72px] text-center text-[20px] font-[650] tnum">{steps.toLocaleString("en-US")}</span>
+        <Round sign="more" quiet aria-label="1,000 steps more" disabled={disabled} onClick={() => walk(steps + 1000)} />
       </div>
     </div>
   );

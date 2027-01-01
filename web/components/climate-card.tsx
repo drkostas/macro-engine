@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { ClimateAdjustment, Environment } from "@/lib/climate";
+import { Facts } from "./look/parts";
 
 export interface ClimateContext {
   env: Environment;
@@ -46,93 +47,27 @@ export function ClimateCard({ climate, onChange }: Props) {
   const showAdjustments = climate !== null && activeEnv !== "normal";
 
   return (
-    <div
-      data-testid="climate-card"
-      className="border border-border-glow rounded-lg bg-surface-elevated p-3 space-y-3"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold text-text">Climate</p>
-          <p className="text-[11px] text-text-muted capitalize">
-            {activeEnv} environment
-          </p>
-        </div>
-      </div>
-      <div className="flex gap-1">
-        {ENVS.map((e) => {
-          const active = e.key === activeEnv;
-          return (
-            <button
-              key={e.key}
-              type="button"
-              onClick={() => void setEnv(e.key)}
-              disabled={saving}
-              className={`flex-1 text-[11px] font-semibold rounded px-2 py-1 border transition-colors ${
-                active
-                  ? "bg-teal-bg text-teal border-teal"
-                  : "bg-surface-hover text-text-muted border-border-subtle hover:text-text"
-              } disabled:opacity-50`}
-            >
-              {e.label}
-            </button>
-          );
-        })}
+    <div data-testid="climate-card" className="space-y-5">
+      <div role="group" aria-label="Climate" className="flex flex-wrap gap-2">
+        {ENVS.map((e) => (
+          <button key={e.key} type="button" aria-pressed={e.key === activeEnv} onClick={() => void setEnv(e.key)} disabled={saving} className="chip">
+            {e.label}
+          </button>
+        ))}
       </div>
       {showAdjustments && adj && (
         <>
-          <div
+          <Facts
             data-testid="climate-adjustments"
-            className="grid grid-cols-2 gap-2"
-          >
-            {adj.extraFluidMl > 0 && (
-              <div className="bg-surface-hover rounded border border-border-subtle p-2">
-                <div className="text-[10px] uppercase tracking-wider text-text-faint">Fluid</div>
-                <div className="text-sm font-semibold text-text tnum">
-                  +{adj.extraFluidMl}{" "}
-                  <span className="text-[10px] text-text-muted">mL</span>
-                </div>
-              </div>
-            )}
-            {adj.extraSodiumMg > 0 && (
-              <div className="bg-surface-hover rounded border border-border-subtle p-2">
-                <div className="text-[10px] uppercase tracking-wider text-text-faint">Sodium</div>
-                <div className="text-sm font-semibold text-text tnum">
-                  +{adj.extraSodiumMg}{" "}
-                  <span className="text-[10px] text-text-muted">mg</span>
-                </div>
-              </div>
-            )}
-            {adj.extraCarbG > 0 && (
-              <div className="bg-surface-hover rounded border border-border-subtle p-2">
-                <div className="text-[10px] uppercase tracking-wider text-text-faint">Carbs</div>
-                <div className="text-sm font-semibold text-text tnum">
-                  +{adj.extraCarbG}{" "}
-                  <span className="text-[10px] text-text-muted">g</span>
-                </div>
-              </div>
-            )}
-            {adj.extraKcal > 0 && (
-              <div className="bg-surface-hover rounded border border-border-subtle p-2">
-                <div className="text-[10px] uppercase tracking-wider text-text-faint">Calories</div>
-                <div className="text-sm font-semibold text-text tnum">
-                  +{adj.extraKcal}{" "}
-                  <span className="text-[10px] text-text-muted">kcal</span>
-                </div>
-              </div>
-            )}
-            {adj.ironTargetMg !== null && adj.ironTargetMg !== undefined && (
-              <div className="bg-surface-hover rounded border border-border-subtle p-2">
-                <div className="text-[10px] uppercase tracking-wider text-text-faint">Iron</div>
-                <div className="text-sm font-semibold text-text tnum">
-                  {adj.ironTargetMg}{" "}
-                  <span className="text-[10px] text-text-muted">mg</span>
-                </div>
-              </div>
-            )}
-          </div>
-          {adj.notes && (
-            <p className="text-[11px] text-text-muted leading-snug">{adj.notes}</p>
-          )}
+            facts={[
+              ...(adj.extraFluidMl > 0 ? [{ name: "Fluid", value: `+${adj.extraFluidMl}`, unit: "mL" }] : []),
+              ...(adj.extraSodiumMg > 0 ? [{ name: "Sodium", value: `+${adj.extraSodiumMg}`, unit: "mg" }] : []),
+              ...(adj.extraCarbG > 0 ? [{ name: "Carbs", value: `+${adj.extraCarbG}`, unit: "g" }] : []),
+              ...(adj.extraKcal > 0 ? [{ name: "Calories", value: `+${adj.extraKcal}`, unit: "kcal" }] : []),
+              ...(adj.ironTargetMg != null ? [{ name: "Iron", value: adj.ironTargetMg, unit: "mg" }] : []),
+            ]}
+          />
+          {adj.notes && <p className="text-soft">{adj.notes}</p>}
         </>
       )}
     </div>

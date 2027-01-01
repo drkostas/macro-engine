@@ -13,7 +13,7 @@ const STEPS: Step[] = [
   {
     target: "hero",
     title: "Your day at a glance",
-    body: "This big number is calories eaten today. The rings show progress toward each macro target.",
+    body: "This big number is the calories you can still eat. Each layer of the sandwich is a meal. Green was eaten, yellow is the next one.",
     placement: "below",
   },
   {
@@ -25,7 +25,7 @@ const STEPS: Step[] = [
   {
     target: "meal-cards",
     title: "Log meals here",
-    body: "Tap any slot to add food. Your portions are auto-solved to hit targets, and 'Recent' gives one-tap repeat.",
+    body: "Open any meal to add food. Your portions are auto-solved to hit targets, and 'Recent' gives one-tap repeat.",
     placement: "above",
   },
   {
@@ -43,7 +43,7 @@ const STEPS: Step[] = [
   {
     target: "settings-link",
     title: "Injury, race, climate",
-    body: "Got a hurt knee, a race on the calendar, or heading to altitude? Flag it in Settings → Injury & Race and your targets adapt automatically.",
+    body: "Got a hurt knee, a race on the calendar, or heading to altitude? Flag it in Settings, Injury & Race, and your targets adapt automatically.",
     placement: "below",
   },
 ];
@@ -71,7 +71,9 @@ export function OnboardingTour() {
   useEffect(() => {
     if (!open) return;
     const step = STEPS[index];
-    const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
+    // The link to the settings is there twice, and only one of the two is on the screen.
+    const all = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${step.target}"]`));
+    const el = all.find((e) => e.getClientRects().length > 0) ?? all[0];
     if (!el) {
       // No target on this page: the centred tooltip, cleared on the next tick like the
       // measured path (never a synchronous setState inside the effect).
@@ -133,112 +135,61 @@ export function OnboardingTour() {
   if (!open) return null;
 
   const step = STEPS[index];
-  const TOOLTIP_W = 340;
-  const TOOLTIP_H = 180;
+  const TOOLTIP_W = Math.min(360, window.innerWidth - 32);
+  const TOOLTIP_H = 220;
 
   // Compute tooltip position, clamped to the viewport on both axes so the buttons are always
-  // reachable whatever the target's position at measurement time.
-  let tooltipTop = 0;
-  let tooltipLeft = 0;
+  // reachable whatever the target's position at measurement time. Without a target on the page it
+  // stands in the middle, so nobody is stuck.
+  let style: React.CSSProperties = { top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: TOOLTIP_W };
   if (rect) {
-    tooltipLeft = Math.max(16, Math.min(window.innerWidth - TOOLTIP_W - 16,
-      rect.left + rect.width / 2 - TOOLTIP_W / 2,
-    ));
+    const left = Math.max(16, Math.min(window.innerWidth - TOOLTIP_W - 16, rect.left + rect.width / 2 - TOOLTIP_W / 2));
     const wanted = step.placement === "below" ? rect.bottom + 16 : rect.top - TOOLTIP_H - 16;
-    tooltipTop = Math.max(16, Math.min(window.innerHeight - TOOLTIP_H - 16, wanted));
+    style = { top: Math.max(16, Math.min(window.innerHeight - TOOLTIP_H - 16, wanted)), left, width: TOOLTIP_W };
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[100]"
-      role="dialog"
-      aria-label="Onboarding tour"
-    >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/70" onClick={next} />
+    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label="Onboarding tour">
+      <div className={`absolute inset-0 ${rect ? "" : "bg-[rgb(18_4_24/0.72)]"}`} onClick={next} />
 
-      {/* Highlight ring around target */}
+      {/* Everything but the target is darker */}
       {rect && (
         <div
-          className="absolute rounded-2xl pointer-events-none border-2 border-warm"
+          className="pointer-events-none absolute rounded-[12px]"
           style={{
             top: rect.top - 8,
             left: rect.left - 8,
             width: rect.width + 16,
             height: rect.height + 16,
-            boxShadow: "0 0 0 9999px rgba(0,0,0,0.6), 0 0 24px rgba(177,120,80,0.4)",
+            boxShadow: "0 0 0 3px var(--hot), 0 0 0 9999px rgb(18 4 24 / 0.72)",
           }}
         />
       )}
 
-      {/* Tooltip */}
-      {rect && (
-        <div
-          ref={tooltipRef}
-          data-testid="tour-tooltip"
-          className="absolute bg-surface-elevated border border-border-glow rounded-2xl shadow-2xl p-5"
-          style={{ top: tooltipTop, left: tooltipLeft, width: TOOLTIP_W }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="t-eyebrow">Step {index + 1} of {STEPS.length}</span>
-            <button
-              onClick={finish}
-              className="t-caption text-text-muted hover:text-text"
-            >
-              Skip
-            </button>
-          </div>
-          <h3 className="t-title text-text mb-1">{step.title}</h3>
-          <p className="t-body text-text-secondary mb-4">{step.body}</p>
-          <div className="flex items-center justify-between">
-            <button
-              onClick={prev}
-              disabled={index === 0}
-              className="t-caption text-text-muted hover:text-text disabled:opacity-40 disabled:cursor-not-allowed px-2 py-1"
-            >
-              ← Back
-            </button>
-            <button
-              onClick={next}
-              className="bg-warm hover:bg-warm-light text-white t-body font-medium px-4 py-2 rounded-lg transition-colors"
-            >
-              {index === STEPS.length - 1 ? "Finish" : "Next →"}
-            </button>
-          </div>
+      <div
+        ref={tooltipRef}
+        data-testid={rect ? "tour-tooltip" : undefined}
+        className="absolute rounded-[14px] bg-on p-5 text-ink"
+        style={style}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-[15px]">Step {index + 1} of {STEPS.length}</span>
+          <button type="button" onClick={finish} className="link">
+            Skip
+          </button>
         </div>
-      )}
-
-      {/* If target element wasn't found, show a centered tooltip so the user isn't stuck */}
-      {!rect && (
-        <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-surface-elevated border border-border-glow rounded-2xl shadow-2xl p-5"
-          style={{ width: TOOLTIP_W }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="t-eyebrow">Step {index + 1} of {STEPS.length}</span>
-            <button onClick={finish} className="t-caption text-text-muted hover:text-text">Skip</button>
-          </div>
-          <h3 className="t-title text-text mb-1">{step.title}</h3>
-          <p className="t-body text-text-secondary mb-4">{step.body}</p>
-          <div className="flex items-center justify-between">
-            <button
-              onClick={prev}
-              disabled={index === 0}
-              className="t-caption text-text-muted hover:text-text disabled:opacity-40 px-2 py-1"
-            >
-              ← Back
-            </button>
-            <button
-              onClick={next}
-              className="bg-warm hover:bg-warm-light text-white t-body font-medium px-4 py-2 rounded-lg"
-            >
-              {index === STEPS.length - 1 ? "Finish" : "Next →"}
-            </button>
-          </div>
+        <h3 className="mb-1 text-[22px] leading-tight">{step.title}</h3>
+        <p className="mb-5">{step.body}</p>
+        <div className="flex items-center justify-between">
+          <button type="button" onClick={prev} disabled={index === 0} className="link">
+            ← Back
+          </button>
+          <button type="button" onClick={next} className="btn small !bg-ink !text-on">
+            {index === STEPS.length - 1 ? "Finish" : "Next →"}
+          </button>
         </div>
-      )}
+      </div>
     </div>
   );
 }

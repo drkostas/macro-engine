@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback, Suspense } from "react";
+import { useEffect, useRef, useState, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { MacroRing } from "@/components/macro-ring";
-import { MealSlotCard } from "@/components/meal-slot-card";
-import { SuggestionBanner } from "@/components/suggestion-banner";
+import { Sandwich } from "@/components/look/sandwich";
+import { Fold, Part } from "@/components/look/parts";
+import { MealPage } from "@/components/meal-page";
+import { MealRow } from "@/components/meal-row";
+import type { MealItem } from "@/components/meal-foods";
 import { DateNavigator } from "@/components/date-navigator";
 import { BandPill } from "@/components/band-pill";
 import { TierPill } from "@/components/tier-pill";
@@ -33,7 +35,7 @@ import { DayCompleteModal, type DayCompleteData } from "@/components/day-complet
 import { useReminders } from "@/lib/use-reminders";
 import { useUndoToast } from "@/lib/use-undo-toast";
 import { DEFAULT_SLOTS, type MacroTargets } from "@/lib/macro-engine";
-import { MACRO_COLORS, progressColor } from "@/lib/macro-colors";
+import { dayLayers, leftWords, nextSlot as slotAfter, number, SLOT_LABELS, type DayFacts } from "@/lib/look/day";
 import { InfoTip } from "@/components/info-tip";
 import type { Ingredient } from "@/lib/portion-solver";
 import type { PresetMeal } from "@/components/ingredient-picker";
@@ -107,7 +109,7 @@ interface PlanData {
 
 export function DashboardClient() {
   return (
-    <Suspense fallback={<div className="p-6 text-text-muted">Loading...</div>}>
+    <Suspense fallback={<Waiting />}>
       <DashboardInner />
     </Suspense>
   );
@@ -123,9 +125,14 @@ function DashboardInner() {
   const [syncing, setSyncing] = useState(false);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [presets, setPresets] = useState<PresetMeal[]>([]);
-  const [currentDate, setCurrentDate] = useState(
-    searchParams.get("date") || new Date().toISOString().split("T")[0]
-  );
+  const today = new Date().toISOString().split("T")[0];
+  // The address says which day and which meal is open, so the back button of the browser works.
+  const currentDate = searchParams.get("date") || today;
+  const openSlot = DEFAULT_SLOTS.find((s) => s === searchParams.get("meal")) ?? null;
+  // The meals whose page was opened. A page stays until its meal is logged, so a half-made one is kept.
+  const [started, setStarted] = useState<string[]>([]);
+  const cameFromDay = useRef(false);
+  const dayScroll = useRef(0);
   const [previewTotals, setPreviewTotals] = useState<Record<string, MacroTargets>>({});
   const [tdeeExpanded, setTdeeExpanded] = useState(false);
   const [statusExpanded, setStatusExpanded] = useState<StatusKey | null>(null);
@@ -136,20 +143,11 @@ function DashboardInner() {
   // Fire scheduled reminders when browser tab is open
   useReminders();
   const undoToast = useUndoToast();
-  const [ringSize, setRingSize] = useState(110);
   const [isCompact, setIsCompact] = useState(false);
 
-  // Responsive ring size
+  // The strip with the numbers comes when the picture is out of sight
   useEffect(() => {
-    const update = () => setRingSize(window.innerWidth < 640 ? 62 : 100);
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-
-  // Shrink hero when scrolled past threshold
-  useEffect(() => {
-    const onScroll = () => setIsCompact(window.scrollY > 160);
+    const onScroll = () => setIsCompact(window.scrollY > 420);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -229,32 +227,40 @@ function DashboardInner() {
     return () => clearInterval(interval);
   }, [fetchPlan]);
 
-  if (loading) {
-    return (
-      <main className="p-6 max-w-6xl mx-auto">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-surface-elevated rounded w-48" />
-          <div className="h-32 bg-surface-elevated rounded-xl" />
-          <div className="grid grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-48 bg-surface-elevated rounded-xl" />
-            ))}
-          </div>
-        </div>
-      </main>
-    );
+  const openMeal = (slot: string) => {
+    dayScroll.current = window.scrollY;
+    cameFromDay.current = true;
+    window.history.pushState(null, "", `/dashboard?date=${currentDate}&meal=${slot}`);
+  };
+  const closeMeal = () => {
+    if (cameFromDay.current) window.history.back();
+    else window.history.replaceState(null, "", `/dashboard?date=${currentDate}`);
+    cameFromDay.current = false;
+  };
+  if (openSlot && !started.includes(openSlot)) setStarted([...started, openSlot]);
+  // Another day starts clean.
+  const [shownDate, setShownDate] = useState(currentDate);
+  if (shownDate !== currentDate) {
+    setShownDate(currentDate);
+    setStarted([]);
+    setPreviewTotals({});
+    setLoading(true);
   }
+
+  // A meal opens at its top, and the day is where it was left.
+  useEffect(() => {
+    window.scrollTo(0, openSlot ? 0 : dayScroll.current);
+  }, [openSlot]);
+
+  if (loading) return <Waiting />;
 
   if (error === "onboarding") {
     return (
-      <main className="p-6 max-w-lg mx-auto text-center mt-20">
-        <h1 className="text-2xl font-bold mb-4">Welcome to MacroEngine</h1>
-        <p className="text-text-secondary mb-6">Let&apos;s set up your profile to calculate your targets.</p>
-        <a
-          href="/onboard"
-          className="inline-block bg-teal-dim text-white px-6 py-3 rounded-lg font-medium hover:bg-teal"
-        >
-          Get Started
+      <main className="edge flex flex-1 flex-col items-start justify-center pb-24">
+        <h1 className="title">Welcome to macro-engine</h1>
+        <p className="mb-7 mt-3">Set up your profile, and it works out your targets.</p>
+        <a href="/onboard" className="btn hot">
+          Get started
         </a>
       </main>
     );
@@ -262,546 +268,496 @@ function DashboardInner() {
 
   if (error || !plan) {
     return (
-      <main className="p-6 max-w-6xl mx-auto">
-        <div className="bg-danger/10 border border-danger/30 rounded-2xl p-6">
-          <h2 className="text-danger font-semibold">Error loading plan</h2>
-          <p className="text-sm text-danger/70 mt-1">{error}</p>
-          <button
-            onClick={() => fetchPlan()}
-            className="mt-3 text-sm text-danger hover:text-danger underline"
-          >
-            Retry
-          </button>
-        </div>
+      <main className="edge flex flex-1 flex-col items-start justify-center pb-24">
+        <h1 className="title">The day did not load</h1>
+        <p className="mb-7 mt-3 max-w-[66ch] text-alarm">{error}</p>
+        <button type="button" onClick={() => fetchPlan()} className="btn">
+          Retry
+        </button>
       </main>
     );
   }
 
-  const nextSlot = DEFAULT_SLOTS.find(
-    (s) => !plan.mealsBySlot[s]?.length && !plan.skippedSlots.includes(s),
-  );
-
   const isClosed = plan.dayStatus === "closed";
   const hasMeals = Object.values(plan.mealsBySlot).some((m) => (m as unknown[]).length > 0);
   const exerciseCals = plan.tdee.runCalories + plan.tdee.gymCalories;
-  const today = new Date().toISOString().split("T")[0];
-  const isPastDay = plan.date < today;
   const isFutureDay = plan.date > today;
-  const showQuickEstimate = isPastDay && !hasMeals;
+  const showQuickEstimate = plan.date < today && !hasMeals;
+
+  const mealsIn = (slot: string) => (plan.mealsBySlot[slot] ?? []) as unknown as MealItem[];
+  const plannedIn = (slot: string) => (plan.plannedBySlot?.[slot] ?? []) as unknown as MealItem[];
+  const budgetOf = (slot: string) => plan.slotBudgets.find((b) => b.slot === slot) ?? { slot, calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+  const kcalOf = (meals: MealItem[]) => meals.reduce((n, m) => n + (m.calories ?? 0), 0);
+  const withMeals = (pick: (slot: string) => MealItem[]) =>
+    Object.fromEntries(DEFAULT_SLOTS.filter((s) => pick(s).length > 0).map((s) => [s, kcalOf(pick(s))]));
+
+  const day: DayFacts = {
+    slots: DEFAULT_SLOTS,
+    eaten: withMeals(mealsIn),
+    planned: withMeals(plannedIn),
+    drafts: Object.fromEntries(Object.entries(previewTotals).map(([slot, t]) => [slot, t.calories])),
+    budgets: Object.fromEntries(plan.slotBudgets.map((b) => [b.slot, b.calories])),
+    skipped: plan.skippedSlots,
+    closed: isClosed,
+  };
+  const layers = dayLayers(day);
+  const next = slotAfter(day);
+  const nextLayer = layers.find((l) => l.slot === next);
+
+  const preview = Object.values(previewTotals).reduce(
+    (acc, t) => ({
+      calories: acc.calories + (t.calories ?? 0),
+      protein: acc.protein + (t.protein ?? 0),
+      carbs: acc.carbs + (t.carbs ?? 0),
+      fat: acc.fat + (t.fat ?? 0),
+      fiber: acc.fiber + (t.fiber ?? 0),
+    }),
+    { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
+  );
+  const hasPreview = preview.calories > 0;
+  const projected = {
+    calories: plan.eaten.calories + preview.calories,
+    protein: plan.eaten.protein + preview.protein,
+    carbs: plan.eaten.carbs + preview.carbs,
+    fat: plan.eaten.fat + preview.fat,
+    fiber: (plan.eaten.fiber ?? 0) + preview.fiber,
+  };
+  const percent = plan.targets.calories > 0 ? Math.round((projected.calories / plan.targets.calories) * 100) : 0;
+  const left = plan.targets.calories - projected.calories;
+
+  const clearPreview = (slot: string) =>
+    setPreviewTotals((prev) => {
+      const rest = { ...prev };
+      delete rest[slot];
+      return rest;
+    });
+
+  const deleteMeal = async (slot: string, id: number) => {
+    const date = plan.date;
+    // Keep the meal before it goes, so that it can come back.
+    const gone = (plan.mealsBySlot[slot] ?? []).find((m) => (m as { id: number }).id === id) as
+      | { items?: Array<Record<string, unknown>>; notes?: string | null; weigh_method?: string | null }
+      | undefined;
+    await fetch(`/api/nutrition/log-meal?id=${id}`, { method: "DELETE" });
+    fetchPlan();
+    if (!gone?.items?.length) return;
+    undoToast.show({
+      label: "Meal removed",
+      onUndo: async () => {
+        await fetch("/api/nutrition/log-meal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            date,
+            meal_slot: slot,
+            source: "undo_delete",
+            items: gone.items,
+            notes: gone.notes,
+            weigh_method: gone.weigh_method,
+          }),
+        });
+        fetchPlan();
+      },
+    });
+  };
+
+  const skipSlot = async (slot: string) => {
+    const date = plan.date;
+    const wasSkipped = plan.skippedSlots.includes(slot);
+    // The same call skips a slot and opens it again.
+    const toggle = () =>
+      fetch("/api/nutrition/skip-slot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date, slot }),
+      });
+    await toggle();
+    fetchPlan();
+    undoToast.show({
+      label: `${SLOT_LABELS[slot] ?? slot} ${wasSkipped ? "reopened" : "skipped"}`,
+      onUndo: async () => {
+        await toggle();
+        fetchPlan();
+      },
+    });
+  };
+
+  const closeDay = async () => {
+    const closeDate = plan.date;
+    await fetch("/api/nutrition/close-day", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: closeDate }),
+    });
+    let streak = 0;
+    try {
+      const sr = await fetch("/api/nutrition/streak");
+      if (sr.ok) streak = Number((await sr.json()).streak) || 0;
+    } catch { /* an older database has no streak */ }
+
+    setDayComplete({
+      actualCalories: plan.eaten.calories,
+      targetCalories: plan.targets.calories,
+      tdee: plan.tdee.total,
+      goalDeficit: plan.tdee.deficit,
+      actualProtein: plan.eaten.protein,
+      proteinTarget: plan.targets.protein,
+      streak,
+    });
+    fetchPlan();
+    undoToast.show({ label: "Day closed", onUndo: () => reopenDay(closeDate) });
+  };
+
+  const reopenDay = async (date: string) => {
+    await fetch("/api/nutrition/reopen-day", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date }),
+    });
+    fetchPlan();
+  };
+
+  const copyYesterday = async () => {
+    if (!confirm("Copy all meals from yesterday? This will replace any meals already logged today.")) return;
+    const yesterday = new Date(plan.date + "T12:00:00");
+    yesterday.setDate(yesterday.getDate() - 1);
+    await fetch("/api/nutrition/copy-day", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ from_date: yesterday.toISOString().split("T")[0], to_date: plan.date }),
+    });
+    setToast("Meals copied from yesterday");
+    setTimeout(() => setToast(null), 3000);
+    fetchPlan();
+  };
+
+  const whose = plan.date === today ? "today" : "this day";
+  const nextWords = nextLayer && nextLayer.kcal > 0 ? `${nextLayer.name} is next, about ${number(nextLayer.kcal)}` : nextLayer ? `${nextLayer.name} is next` : null;
+  const stillWords = isClosed ? "This day is closed" : (nextWords ?? "Every meal is done");
+
+  const facts = [
+    { name: "Protein", value: projected.protein, target: plan.targets.protein, unit: " g", place: "col-span-2 md:col-span-1" },
+    { name: "Carbs", value: projected.carbs, target: plan.targets.carbs, unit: " g", place: "max-md:order-2" },
+    { name: "Fat", value: projected.fat, target: plan.targets.fat, unit: " g", place: "max-md:order-2" },
+    { name: "Fiber", value: projected.fiber, target: plan.targets.fiber ?? 0, unit: " g", place: "max-md:order-1" },
+    { name: "Eaten", value: projected.calories, target: plan.targets.calories, unit: "", place: "max-md:order-2" },
+  ];
+
+  const sums = [
+    { label: "BMR", value: plan.tdee.bmr, op: "", tip: "Basal Metabolic Rate. The calories your body burns at rest." },
+    ...(plan.tdee.stepCalories > 0
+      ? [{ label: "Steps", value: plan.tdee.stepCalories, op: "+", tip: "NEAT. Calories burned from daily walking and movement." }]
+      : []),
+    ...(plan.tdee.runCalories > 0
+      ? [{ label: "Run", value: plan.tdee.runCalories, op: "+", tip: "Running calories from your training plan or Garmin data." }]
+      : []),
+    ...(plan.tdee.gymCalories > 0
+      ? [{ label: "Gym", value: plan.tdee.gymCalories, op: "+", tip: "Average calories for your selected gym workouts." }]
+      : []),
+    { label: "Deficit", value: plan.tdee.deficit, op: "−", tip: "How much below maintenance you eat. Adapts to your weight trend." },
+  ];
 
   return (
-    <main className="p-4 md:p-8 max-w-6xl mx-auto space-y-6 md:space-y-8">
-      {/* Date Navigator + Training Day Type */}
-      <DateNavigator
-        date={plan.date}
-        status={plan.dayStatus}
-        trainingDayType={plan.trainingDayType}
-        onDateChange={(d) => { setCurrentDate(d); setLoading(true); router.push(`/dashboard?date=${d}`, { scroll: false }); }}
-        onCloseDay={async () => {
-          const closeDate = plan.date;
-          await fetch("/api/nutrition/close-day", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ date: closeDate }),
-          });
-          let streak = 0;
-          try {
-            const sr = await fetch("/api/nutrition/streak");
-            if (sr.ok) {
-              const sd = await sr.json();
-              streak = Number(sd.streak) || 0;
-            }
-          } catch { /* pre-Phase-9 */ }
-
-          setDayComplete({
-            actualCalories: plan.eaten.calories,
-            targetCalories: plan.targets.calories,
-            tdee: plan.tdee.total,
-            goalDeficit: plan.tdee.deficit,
-            actualProtein: plan.eaten.protein,
-            proteinTarget: plan.targets.protein,
-            streak,
-          });
-          fetchPlan();
-          undoToast.show({
-            label: "Day closed",
-            onUndo: async () => {
-              await fetch("/api/nutrition/reopen-day", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ date: closeDate }),
-              });
-              fetchPlan();
-            },
-          });
-        }}
-        onReopenDay={async () => {
-          await fetch("/api/nutrition/reopen-day", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ date: plan.date }),
-          });
-          fetchPlan();
-        }}
-        onCopyYesterday={async () => {
-          if (!confirm("Copy all meals from yesterday? This will replace any meals already logged today.")) return;
-          const yesterday = new Date(plan.date + "T12:00:00");
-          yesterday.setDate(yesterday.getDate() - 1);
-          await fetch("/api/nutrition/copy-day", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ from_date: yesterday.toISOString().split("T")[0], to_date: plan.date }),
-          });
-          setToast("Meals copied from yesterday");
-          setTimeout(() => setToast(null), 3000);
-          fetchPlan();
-        }}
-        hasMeals={hasMeals}
-      />
-
-      {(() => {
-        const preview = Object.values(previewTotals).reduce((acc, t) => ({
-          calories: acc.calories + (t.calories ?? 0),
-          protein: acc.protein + (t.protein ?? 0),
-          carbs: acc.carbs + (t.carbs ?? 0),
-          fat: acc.fat + (t.fat ?? 0),
-          fiber: acc.fiber + (t.fiber ?? 0),
-        }), { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
-        const hasPreview = preview.calories > 0;
-        const projected = {
-          calories: plan.eaten.calories + preview.calories,
-          protein: plan.eaten.protein + preview.protein,
-          carbs: plan.eaten.carbs + preview.carbs,
-          fat: plan.eaten.fat + preview.fat,
-          fiber: (plan.eaten.fiber ?? 0) + preview.fiber,
-        };
-        const projectedPct = plan.targets.calories > 0
-          ? Math.round((projected.calories / plan.targets.calories) * 100)
-          : 0;
-        const projectedRem = plan.targets.calories - projected.calories;
-
-        const macroBars = [
-          { label: "P", val: projected.protein, target: plan.targets.protein, color: "bg-warm" },
-          { label: "C", val: projected.carbs, target: plan.targets.carbs, color: "bg-indigo" },
-          { label: "F", val: projected.fat, target: plan.targets.fat, color: "bg-lime" },
-          { label: "Fi", val: projected.fiber, target: plan.targets.fiber ?? 0, color: "bg-teal-light" },
-        ];
-
-        return (
-          <>
-            {/* Floating compact bar — fixed, slides in from top when scrolled */}
-            <div
-              className={`fixed left-0 right-0 top-[56px] z-30 transition-transform duration-200 ${
-                isCompact ? "translate-y-0" : "-translate-y-full pointer-events-none"
-              }`}
-            >
-              <div className="max-w-6xl mx-auto px-4 md:px-8">
-                <div className="bg-surface-elevated border border-border-glow shadow-xl rounded-b-2xl px-4 py-3">
-                  <div className="flex items-center gap-3 md:gap-4 mb-2">
-                    <div className="flex items-baseline gap-1.5 shrink-0">
-                      <span className="t-title tnum text-text">{Math.round(projected.calories).toLocaleString()}</span>
-                      <span className="t-caption text-text-muted tnum">/ {plan.targets.calories.toLocaleString()}</span>
-                      {hasPreview && <span className="t-caption text-warm tnum">+{Math.round(preview.calories)}</span>}
-                    </div>
-                    <div className="flex-1 h-1.5 bg-surface rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          projectedPct > 110 ? "bg-warning" : projectedPct > 90 ? "bg-success" : "bg-teal"
-                        }`}
-                        style={{ width: `${Math.min(projectedPct, 100)}%` }}
-                      />
-                    </div>
-                    <span className="t-caption text-text-muted tnum shrink-0">{projectedPct}%</span>
-                  </div>
-                  {/* Macro bars row */}
-                  <div className="grid grid-cols-4 gap-2">
-                    {macroBars.map((m) => {
-                      const pct = m.target > 0 ? Math.min(100, (m.val / m.target) * 100) : 0;
-                      return (
-                        <div key={m.label} className="flex items-center gap-1.5">
-                          <span className="t-micro tnum text-text-muted w-4 shrink-0">{m.label}</span>
-                          <div className="flex-1 h-1 bg-surface rounded-full overflow-hidden">
-                            <div className={`h-full ${m.color} rounded-full transition-all duration-300`} style={{ width: `${pct}%` }} />
-                          </div>
-                          <span className="t-micro tnum text-text-muted shrink-0 w-7 text-right">{Math.round(m.val)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Full hero card — stays in normal flow, no sticky, no jank */}
-            <div data-tour="hero" className="bg-surface-elevated rounded-3xl border border-border-glow p-5 md:p-7">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="t-eyebrow">Today</span>
-                  <WeighInWidget currentWeight={plan.weightKg} onSaved={() => fetchPlan()} />
-                  <StreakBadge />
-                  {plan.context && (
-                    <>
-                      <BandPill band={plan.context.band} weightKg={plan.weightKg} />
-                      <TierPill tier={plan.context.tier} mode={plan.context.mode} />
-                    </>
-                  )}
-                  <button
-                    onClick={syncGarmin}
-                    disabled={syncing}
-                    className="t-caption text-text-muted hover:text-teal transition-colors inline-flex items-center gap-1 disabled:opacity-50"
-                    aria-label="Sync Garmin data"
-                    title="Sync weight & steps from Garmin"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`}>
-                      <path fillRule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H4.598a.75.75 0 0 0-.75.75v3.634a.75.75 0 0 0 1.5 0v-2.033l.312.311a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm-10.625-2.848a5.5 5.5 0 0 1 9.201-2.466l.312.311H11.767a.75.75 0 0 0 0 1.5h3.634a.75.75 0 0 0 .75-.75V3.537a.75.75 0 0 0-1.5 0v2.033l-.312-.311A7 7 0 0 0 2.627 8.397a.75.75 0 0 0 1.449.39Z" clipRule="evenodd" />
-                    </svg>
-                    {syncing ? "Syncing..." : "Sync"}
-                  </button>
-                </div>
-                <InfoTip text="Your daily macro targets adapt based on weight, training day type, and activity selection. Carbs adjust by training intensity." />
-              </div>
-
-              <div className="mb-4">
-                <WellnessBanner />
-              </div>
-
-              {plan.context?.hydration && (
-                <div className="mb-4">
-                  <HyponatremiaBanner active={plan.context.hydration.hyponatremiaRisk} />
-                </div>
-              )}
-
-              {plan.context?.adaptive && (
-                <div className="mb-4">
-                  <AdaptiveBanner adaptive={plan.context.adaptive} />
-                </div>
-              )}
-
-              <div className="mb-4">
-                <WellnessCard />
-              </div>
-
-              {plan.context?.refeed && (
-                <div className="mb-4">
-                  <RefeedCard refeed={plan.context.refeed} />
-                </div>
-              )}
-
-              <div className="mb-4">
-                <HydrationCard />
-              </div>
-
-              <div className="mb-2">
-                <StatusRow
-                  injury={plan.context?.injury ?? null}
-                  taper={plan.context?.taper ?? null}
-                  climate={plan.context?.climate ?? null}
-                  expanded={statusExpanded}
-                  onToggleExpanded={(k) =>
-                    setStatusExpanded((cur) => (cur === k ? null : k))
-                  }
-                  onRefresh={() => fetchPlan()}
-                />
-              </div>
-
-              {statusExpanded === "injury" && (
-                <div className="mb-4">
-                  <InjuryCard
-                    injury={plan.context?.injury ?? null}
-                    onChange={() => fetchPlan()}
-                  />
-                </div>
-              )}
-              {statusExpanded === "taper" && (
-                <div className="mb-4">
-                  <TaperCard
-                    taper={plan.context?.taper ?? null}
-                    onChange={() => fetchPlan()}
-                  />
-                </div>
-              )}
-              {statusExpanded === "climate" && (
-                <div className="mb-4">
-                  <ClimateCard
-                    climate={plan.context?.climate ?? null}
-                    onChange={() => fetchPlan()}
-                  />
-                </div>
-              )}
-
-              <div data-tour="tracking-tabs" className="mb-4">
-                <TrackingTabs />
-              </div>
-
-              {/* Hero metric */}
-              <div className="flex items-baseline gap-2 md:gap-3 mb-1">
-                <span className="t-display tnum text-text">{plan.eaten.calories.toLocaleString()}</span>
-                {hasPreview && (
-                  <span className="t-headline text-warm tnum">+{Math.round(preview.calories).toLocaleString()}</span>
-                )}
-                <span className="t-title text-text-muted tnum">/ {plan.targets.calories.toLocaleString()}</span>
-                <span className="t-caption text-text-faint uppercase tracking-wider">kcal</span>
-              </div>
-
-              {/* Status line */}
-              <div className="flex items-center gap-3 mb-6 flex-wrap">
-                <span className="t-body text-text-secondary">
-                  {(hasPreview ? projectedRem : plan.remaining.calories) > 0
-                    ? <><span className="text-text tnum">{Math.round(hasPreview ? projectedRem : plan.remaining.calories).toLocaleString()}</span> remaining</>
-                    : <span className="text-warning tnum">+{Math.abs(Math.round(hasPreview ? projectedRem : plan.remaining.calories)).toLocaleString()} over target</span>}
-                </span>
-                <span className="text-text-faint">·</span>
-                <span className={`t-body tnum ${progressColor(hasPreview ? projectedPct : plan.pctComplete)}`}>
-                  {hasPreview ? projectedPct : plan.pctComplete}% {hasPreview ? "projected" : "complete"}
-                </span>
-                {hasPreview && (
-                  <span className="t-caption text-warm">(composing)</span>
-                )}
-              </div>
-
-              {/* Supporting macro rings */}
-              <div className="grid grid-cols-5 gap-1 md:gap-4 justify-items-center">
-                <MacroRing label="Calories" current={projected.calories} target={plan.targets.calories} unit="" color={MACRO_COLORS.calories.hex} size={ringSize} />
-                <MacroRing label="Protein" current={projected.protein} target={plan.targets.protein} unit="g" color={MACRO_COLORS.protein.hex} size={ringSize} />
-                <MacroRing label="Carbs" current={projected.carbs} target={plan.targets.carbs} unit="g" color={MACRO_COLORS.carbs.hex} size={ringSize} />
-                <MacroRing label="Fat" current={projected.fat} target={plan.targets.fat} unit="g" color={MACRO_COLORS.fat.hex} size={ringSize} />
-                <MacroRing label="Fiber" current={projected.fiber} target={plan.targets.fiber ?? 0} unit="g" color={MACRO_COLORS.fiber.hex} size={ringSize} />
-              </div>
-            </div>
-          </>
-        );
-      })()}
-
-      {/* TDEE breakdown - separate collapsible card */}
-      <div className="bg-surface rounded-2xl border border-border p-4">
-        <button
-          onClick={() => setTdeeExpanded(!tdeeExpanded)}
-          className="w-full flex items-center justify-between t-caption text-text-muted hover:text-text-secondary transition-colors"
-        >
-          <span className="tnum">
-            BMR {Math.round(plan.tdee.bmr)}
-            {plan.tdee.stepCalories > 0 && <> + Steps {Math.round(plan.tdee.stepCalories)}</>}
-            {exerciseCals > 0 && <> + Exercise {Math.round(exerciseCals)}</>}
-            {" "}− Deficit {Math.round(plan.tdee.deficit)}
-          </span>
-          <span className="text-text-faint ml-2">{tdeeExpanded ? "−" : "+"}</span>
-        </button>
-
-        {tdeeExpanded && (
-          <div className="mt-3 space-y-2">
-            {[
-              { label: "BMR", value: plan.tdee.bmr, op: "", tip: "Basal Metabolic Rate — calories your body burns at rest." },
-              ...(plan.tdee.stepCalories > 0
-                ? [{ label: "Steps", value: plan.tdee.stepCalories, op: "+", tip: "NEAT. Calories burned from daily walking and movement." }]
-                : []),
-              ...(plan.tdee.runCalories > 0
-                ? [{ label: "Run", value: plan.tdee.runCalories, op: "+", tip: "Running calories from your training plan or Garmin data." }]
-                : []),
-              ...(plan.tdee.gymCalories > 0
-                ? [{ label: "Gym", value: plan.tdee.gymCalories, op: "+", tip: "Average calories for your selected gym workouts." }]
-                : []),
-              { label: "Deficit", value: plan.tdee.deficit, op: "−", tip: "How much below maintenance you eat. Adapts to your weight trend." },
-            ].map(({ label, value, op, tip }) => (
-              <div key={label} className="flex items-center t-body">
-                <span className="w-5 text-text-faint text-center">{op}</span>
-                <span className="text-text-secondary flex-1 flex items-center">
-                  {label}
-                  <InfoTip text={tip} />
-                </span>
-                <span className="text-text font-semibold tnum">
-                  {Math.round(value).toLocaleString()}
-                </span>
-                <span className="text-text-faint ml-1 t-caption">kcal</span>
-              </div>
-            ))}
-            <div className="flex items-center pt-2 border-t border-border t-body">
-              <span className="w-5 text-text-faint text-center">=</span>
-              <span className="text-text flex-1 font-semibold">Daily target</span>
-              <span className="text-text font-bold tnum">
-                {plan.tdee.targetCalories.toLocaleString()}
+    <main className="flex flex-1 flex-col">
+      {/* The numbers of the day, while the picture is out of sight */}
+      <div
+        data-testid="day-strip"
+        aria-hidden={!isCompact}
+        className={`edge fixed inset-x-0 top-[var(--bar)] z-30 bg-plum pb-3 transition-transform duration-200 ${
+          isCompact ? "translate-y-0" : "invisible -translate-y-[200%]"
+        }`}
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <p className="tnum">
+            <span className={`font-[700] ${left < 0 ? "text-alarm" : ""}`}>{leftWords(left)}</span>
+            <span className="text-soft">
+              , {number(projected.calories)} of {number(plan.targets.calories)}, {percent}%
+            </span>
+            {hasPreview && <span className="text-hot"> +{number(preview.calories)}</span>}
+          </p>
+          <p className="flex gap-4 text-[16px] text-soft tnum">
+            {facts.slice(0, 4).map((f) => (
+              <span key={f.name}>
+                <span className="text-on">{Math.round(f.value)}</span> <span>{f.name === "Fiber" ? "Fi" : f.name[0]}</span>
               </span>
-              <span className="text-text-faint ml-1 t-caption">kcal</span>
+            ))}
+          </p>
+        </div>
+      </div>
+
+      {started.map((slot) => (
+        <MealPage
+          key={`${plan.date}-${slot}`}
+          slot={slot}
+          hidden={openSlot !== slot}
+          budget={budgetOf(slot)}
+          left={left + (previewTotals[slot]?.calories ?? 0)}
+          meals={mealsIn(slot)}
+          planned={plannedIn(slot)}
+          date={plan.date}
+          back={plan.date === today ? "Today" : "The day"}
+          isFuture={isFutureDay}
+          ingredients={ingredients}
+          presets={presets}
+          recentIds={recentIds}
+          onBack={closeMeal}
+          onDone={() => {
+            clearPreview(slot);
+            setStarted((all) => all.filter((s) => s !== slot));
+            closeMeal();
+          }}
+          onLogged={() => fetchPlan()}
+          onDelete={(id) => deleteMeal(slot, id)}
+          onTotalsPreview={(totals) => setPreviewTotals((prev) => ({ ...prev, [slot]: { ...totals, fiber: totals.fiber ?? 0 } }))}
+          onRebalanced={(changes) => {
+            const msg = changes.map((c) => `${c.ingredient} ${c.from}g -> ${c.to}g`).join(", ");
+            setToast(`Rebalanced: ${msg}`);
+            setTimeout(() => setToast(null), 5000);
+          }}
+        />
+      ))}
+
+      <div hidden={openSlot !== null}>
+        <section data-tour="hero" aria-label="The day" className="edge grid pb-7 md:grid-cols-[minmax(0,420px)_minmax(0,1fr)] md:gap-x-10 md:pb-6">
+          <div className="pt-3 md:pt-9">
+            <h1 data-testid="day-title" className={`title tnum ${left < 0 ? "text-alarm" : ""}`}>
+              {leftWords(left)}
+            </h1>
+            <p className="mt-2.5">
+              <span className="max-md:hidden">kilocalories for {whose}. </span>
+              {stillWords}
+            </p>
+            {hasPreview && <p className="text-hot tnum">{number(preview.calories)} of it is not logged yet</p>}
+            <div className="mt-2 md:mt-7">
+              <DateNavigator
+                date={plan.date}
+                status={plan.dayStatus}
+                trainingDayType={plan.trainingDayType}
+                onDateChange={(d) => router.push(`/dashboard?date=${d}`, { scroll: false })}
+                onCloseDay={closeDay}
+                onReopenDay={() => reopenDay(plan.date)}
+                onCopyYesterday={copyYesterday}
+                hasMeals={hasMeals}
+              />
             </div>
-            {plan.drinkCalories > 0 && (
-              <div className="flex items-center pt-2 border-t border-border t-body">
-                <span className="w-5" />
-                <span className="text-warning flex-1">Alcohol offset</span>
-                <span className="text-warning font-semibold tnum">
-                  −{plan.drinkCalories}
-                </span>
-                <span className="text-text-faint ml-1 t-caption">kcal</span>
+            {nextLayer && (
+              <div className="mt-6 max-md:hidden">
+                <button type="button" onClick={() => openMeal(nextLayer.slot)} className="btn hot">
+                  Log {nextLayer.name}
+                </button>
               </div>
             )}
           </div>
-        )}
-      </div>
-
-      {/* Activity Selector */}
-      <div data-tour="activity">
-      <ActivitySelector
-        date={plan.date}
-        trainingDayType={plan.trainingDayType}
-        runEnabled={plan.runEnabled}
-        selectedWorkouts={plan.selectedWorkouts}
-        expectedSteps={plan.expectedSteps ?? undefined}
-        disabled={isClosed}
-        onChanged={fetchPlan}
-        autoDetected={plan.autoDetected}
-      />
-      </div>
-
-      {/* Suggestion Banner (only when not closed) */}
-      {!isClosed && (
-        <SuggestionBanner remaining={plan.remaining} nextSlot={nextSlot ?? null} />
-      )}
-
-      {/* Meal Slots */}
-      <div data-tour="meal-cards" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {DEFAULT_SLOTS.map((slot) => {
-          const budget = plan.slotBudgets.find((b) => b.slot === slot) ?? {
-            slot,
-            calories: 0,
-            protein: 0,
-            carbs: 0,
-            fat: 0,
-            fiber: 0,
-          };
-          const meals = (plan.mealsBySlot[slot] ?? []) as Array<{
-            id: number;
-            food_name: string;
-            grams: number | null;
-            calories: number;
-            protein: number;
-            carbs: number;
-            fat: number;
-            items?: Array<{
-              name?: string;
-              ingredient_id?: string;
-              grams?: number;
-              calories?: number;
-              protein?: number;
-              carbs?: number;
-              fat?: number;
-              fiber?: number;
-            }>;
-          }>;
-
-          const plannedMeals = ((plan.plannedBySlot ?? {})[slot] ?? []) as typeof meals;
-
-          return (
-            <MealSlotCard
-              key={slot}
-              slot={slot}
-              budget={budget}
-              items={meals}
-              plannedItems={plannedMeals}
-              isFuture={isFutureDay}
-              isSkipped={plan.skippedSlots.includes(slot)}
-              date={plan.date}
-              ingredients={ingredients}
-              presets={presets}
-              recentIds={recentIds}
-              recentMeals={recentMeals[slot] ?? []}
-              onMealLogged={() => {
-                setPreviewTotals((prev) => { const n = { ...prev }; delete n[slot]; return n; });
-                fetchPlan();
-              }}
-              onRebalanced={(changes) => {
-                const msg = changes.map((c) => `${c.ingredient} ${c.from}g -> ${c.to}g`).join(", ");
-                setToast(`Rebalanced: ${msg}`);
-                setTimeout(() => setToast(null), 5000);
-              }}
-              onSkipSlot={async () => {
-                const skipSlot = slot;
-                const skipDate = plan.date;
-                const wasSkipped = plan.skippedSlots.includes(skipSlot);
-                await fetch("/api/nutrition/skip-slot", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ date: skipDate, slot: skipSlot }),
-                });
-                const slotName = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", pre_sleep: "Pre-Sleep" }[skipSlot] ?? skipSlot;
-                fetchPlan();
-                undoToast.show({
-                  label: wasSkipped ? `${slotName} reopened` : `${slotName} skipped`,
-                  onUndo: async () => {
-                    // Toggle back
-                    await fetch("/api/nutrition/skip-slot", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ date: skipDate, slot: skipSlot }),
-                    });
-                    fetchPlan();
-                  },
-                });
-              }}
-              onTotalsPreview={(totals) => {
-                setPreviewTotals((prev) => ({ ...prev, [slot]: { ...totals, fiber: totals.fiber ?? 0 } }));
-              }}
-              onDeleteItem={async (id) => {
-                const deletedDate = plan.date;
-                const deletedSlot = slot;
-                // Snapshot the meal before deleting so we can restore it
-                const mealToDelete = (plan.mealsBySlot[deletedSlot] ?? []).find(
-                  (m) => (m as { id: number }).id === id,
-                ) as { items?: Array<Record<string, unknown>>; notes?: string | null; weigh_method?: string | null } | undefined;
-                await fetch(`/api/nutrition/log-meal?id=${id}`, { method: "DELETE" });
-                fetchPlan();
-                if (mealToDelete?.items?.length) {
-                  undoToast.show({
-                    label: "Meal removed",
-                    onUndo: async () => {
-                      await fetch("/api/nutrition/log-meal", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          date: deletedDate,
-                          meal_slot: deletedSlot,
-                          source: "undo_delete",
-                          items: mealToDelete.items,
-                          notes: mealToDelete.notes,
-                          weigh_method: mealToDelete.weigh_method,
-                        }),
-                      });
-                      fetchPlan();
-                    },
-                  });
-                }
-              }}
+          <div className="pt-5 md:pt-8">
+            <Sandwich
+              name={`The meals of ${whose}`}
+              goal={plan.targets.calories}
+              onOpen={openMeal}
+              empty="Nothing was logged"
+              layers={layers.map((l) => ({
+                id: l.slot,
+                name: l.name,
+                value: l.kcal > 0 ? number(l.kcal) : "",
+                kcal: l.kcal,
+                shape: l.shape,
+                state: l.state,
+                says: `${l.name}, ${l.state === "eaten" ? "eaten" : l.state === "next" ? "next, about" : "later, about"} ${number(l.kcal)} kilocalories`,
+              }))}
             />
-          );
-        })}
+          </div>
+        </section>
+
+        <div className="floor pb-14">
+          <dl className="edge grid grid-cols-[1.15fr_1fr_1.5fr] gap-x-4 gap-y-6 pt-8 md:grid-cols-[1.45fr_1fr_1fr_1fr_1.6fr] md:gap-x-8 md:pt-9">
+            {facts.map((f) => {
+              const wide = f.name === "Protein" || f.name === "Eaten";
+              const over = f.target > 0 && f.value > f.target * 1.1;
+              return (
+                <div key={f.name} className={f.place}>
+                  <dt className="text-[15px] md:text-[17px]">{f.name}</dt>
+                  <dd className={`big whitespace-nowrap ${f.name === "Protein" ? "text-[26px]" : "text-[clamp(18px,5.6vw,22px)]"} md:text-[clamp(22px,2.3vw,33px)] ${over ? "text-hot" : ""}`}>
+                    {number(f.value)}
+                    {wide ? ` of ${number(f.target)}` : ""}
+                    {f.unit}
+                  </dd>
+                  <dd className="text-[15px] text-soft tnum">
+                    {!wide && f.target > 0 && `of ${number(f.target)}${f.unit}`}
+                    <span className={wide ? "" : "block"}>{f.target > 0 ? Math.round((f.value / f.target) * 100) : 0}%</span>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+
+          <div className="edge space-y-5 pt-8 empty:hidden">
+            <WellnessBanner />
+            {plan.context?.hydration && <HyponatremiaBanner active={plan.context.hydration.hyponatremiaRisk} />}
+            {plan.context?.adaptive && <AdaptiveBanner adaptive={plan.context.adaptive} />}
+          </div>
+
+          <div className="edge pt-12">
+            <Part
+              title="Meals"
+              data-tour="meal-cards"
+              under={
+                next && !isClosed && plan.remaining.calories > 0
+                  ? `Left for ${whose} are ${number(plan.remaining.protein)} g protein, ${number(plan.remaining.carbs)} g carbs and ${number(plan.remaining.fat)} g fat.`
+                  : undefined
+              }
+            >
+              {showQuickEstimate && (
+                <QuickEstimate
+                  date={plan.date}
+                  currentEstimate={plan.eaten.calories > 0 ? plan.eaten.calories : undefined}
+                  targetCalories={plan.tdee.targetCalories}
+                  onSaved={fetchPlan}
+                />
+              )}
+              <div className="rows">
+                {DEFAULT_SLOTS.map((slot) => (
+                  <MealRow
+                    key={`${plan.date}-${slot}`}
+                    slot={slot}
+                    state={mealsIn(slot).length > 0 ? "eaten" : slot === next ? "next" : "later"}
+                    budget={budgetOf(slot)}
+                    meals={mealsIn(slot)}
+                    planned={plannedIn(slot)}
+                    skipped={plan.skippedSlots.includes(slot)}
+                    draft={Math.round(previewTotals[slot]?.calories ?? 0)}
+                    date={plan.date}
+                    ingredients={ingredients}
+                    recent={recentMeals[slot] ?? []}
+                    onOpen={() => openMeal(slot)}
+                    onLogged={() => fetchPlan()}
+                    onDelete={(id) => deleteMeal(slot, id)}
+                    onSkip={() => skipSlot(slot)}
+                  />
+                ))}
+                <DrinkLogger
+                  date={plan.date}
+                  drinks={plan.drinks ?? []}
+                  totalDrinkCalories={plan.drinkCalories}
+                  disabled={isClosed}
+                  onChanged={fetchPlan}
+                />
+              </div>
+            </Part>
+          </div>
+        </div>
+
+        <div className="edge py-14">
+          <Part
+            title={
+              <>
+                Body and training
+                <InfoTip text="Your daily macro targets adapt based on weight, training day type, and activity selection. Carbs adjust by training intensity." />
+              </>
+            }
+            action={
+              <button type="button" onClick={syncGarmin} disabled={syncing} className="ghost small" aria-label="Sync Garmin data" title="Sync weight and steps from Garmin">
+                {syncing ? "Syncing..." : "Sync Garmin"}
+              </button>
+            }
+          >
+            <div className="mb-3 flex flex-wrap items-center gap-x-9 gap-y-2">
+              <WeighInWidget currentWeight={plan.weightKg} onSaved={() => fetchPlan()} />
+              {plan.context && (
+                <>
+                  <BandPill band={plan.context.band} weightKg={plan.weightKg} />
+                  <TierPill tier={plan.context.tier} mode={plan.context.mode} />
+                </>
+              )}
+              <StreakBadge />
+            </div>
+
+            <StatusRow
+              injury={plan.context?.injury ?? null}
+              taper={plan.context?.taper ?? null}
+              climate={plan.context?.climate ?? null}
+              expanded={statusExpanded}
+              onToggleExpanded={(k) => setStatusExpanded((cur) => (cur === k ? null : k))}
+              onRefresh={() => fetchPlan()}
+            />
+            {statusExpanded && (
+              <div className="max-w-[760px] pb-8 pt-4">
+                {statusExpanded === "injury" && <InjuryCard injury={plan.context?.injury ?? null} onChange={() => fetchPlan()} />}
+                {statusExpanded === "taper" && <TaperCard taper={plan.context?.taper ?? null} onChange={() => fetchPlan()} />}
+                {statusExpanded === "climate" && <ClimateCard climate={plan.context?.climate ?? null} onChange={() => fetchPlan()} />}
+              </div>
+            )}
+
+            <div className="mt-6 grid gap-x-16 gap-y-10 lg:grid-cols-2">
+              <div data-tour="activity">
+                <ActivitySelector
+                  date={plan.date}
+                  trainingDayType={plan.trainingDayType}
+                  runEnabled={plan.runEnabled}
+                  selectedWorkouts={plan.selectedWorkouts}
+                  expectedSteps={plan.expectedSteps ?? undefined}
+                  disabled={isClosed}
+                  onChanged={fetchPlan}
+                  autoDetected={plan.autoDetected}
+                />
+              </div>
+
+              <div className="rows lg:-mt-3">
+                <div>
+                  <Fold
+                    title={`Why ${number(plan.tdee.targetCalories)} kilocalories`}
+                    open={tdeeExpanded}
+                    onToggle={() => setTdeeExpanded(!tdeeExpanded)}
+                    aside={
+                      <span className="tnum max-sm:hidden">
+                        {number(plan.tdee.bmr + plan.tdee.stepCalories + exerciseCals)} − {number(plan.tdee.deficit)}
+                      </span>
+                    }
+                  >
+                    <dl>
+                      {sums.map(({ label, value, op, tip }) => (
+                        <div key={label} className="flex items-center justify-between py-1">
+                          <dt className="flex items-center">
+                            {label}
+                            <InfoTip text={tip} />
+                          </dt>
+                          <dd className="tnum">
+                            {op} {number(value)}
+                          </dd>
+                        </div>
+                      ))}
+                      <div className="mt-2 flex items-center justify-between border-t-[1.5px] border-line pt-2.5 font-[650]">
+                        <dt>Daily target</dt>
+                        <dd className="tnum">{number(plan.tdee.targetCalories)}</dd>
+                      </div>
+                      {plan.drinkCalories > 0 && (
+                        <div className="flex items-center justify-between pt-1 text-hot">
+                          <dt>Alcohol offset</dt>
+                          <dd className="tnum">− {number(plan.drinkCalories)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  </Fold>
+                </div>
+                <HydrationCard />
+                <WellnessCard />
+                {plan.context?.refeed && <RefeedCard refeed={plan.context.refeed} />}
+              </div>
+            </div>
+          </Part>
+        </div>
+
+        <div className="floor edge space-y-16 pt-14">
+          <div data-tour="tracking-tabs">
+            <TrackingTabs />
+          </div>
+          <div data-tour="weight-chart">
+            <WeightChart />
+          </div>
+          <div className="grid gap-x-16 gap-y-16 xl:grid-cols-2">
+            <WeeklySummary />
+            <TrendTable days={plan.trend ?? []} currentDate={plan.date} />
+          </div>
+        </div>
       </div>
 
-      {/* Quick Estimate for past empty days */}
-      {showQuickEstimate && (
-        <QuickEstimate
-          date={plan.date}
-          currentEstimate={plan.eaten.calories > 0 ? plan.eaten.calories : undefined}
-          targetCalories={plan.tdee.targetCalories}
-          onSaved={fetchPlan}
-        />
-      )}
-
-      {/* Drink Logger */}
-      <DrinkLogger
-        date={plan.date}
-        drinks={plan.drinks ?? []}
-        totalDrinkCalories={plan.drinkCalories}
-        disabled={isClosed}
-        onChanged={fetchPlan}
-      />
-
-      {/* Weight Trend Chart */}
-      <div data-tour="weight-chart">
-        <WeightChart />
-      </div>
-
-      {/* Weekly summary */}
-      <WeeklySummary />
-
-      {/* 7-Day Trend */}
-      <TrendTable days={plan.trend ?? []} currentDate={plan.date} />
-
-      {/* Toast */}
       {toast && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 glass-elevated text-success px-4 py-2.5 rounded-xl text-sm shadow-lg z-50 border-glow">
+        <div role="status" className="toast">
           {toast}
         </div>
       )}
@@ -813,11 +769,19 @@ function DashboardInner() {
       <OnboardingTour />
 
       {/* Day-close celebration modal */}
-      <DayCompleteModal
-        open={dayComplete !== null}
-        data={dayComplete}
-        onDismiss={() => setDayComplete(null)}
-      />
+      <DayCompleteModal open={dayComplete !== null} data={dayComplete} onDismiss={() => setDayComplete(null)} />
+    </main>
+  );
+}
+
+/** The bread is there before the day is. */
+function Waiting() {
+  return (
+    <main className="edge flex flex-1 flex-col pb-10">
+      <p className="title pt-3 text-soft md:pt-9">Loading...</p>
+      <div className="pt-14 md:ml-auto md:w-[68%] md:pt-0">
+        <Sandwich name="The day is loading" goal={1} layers={[]} empty="" />
+      </div>
     </main>
   );
 }

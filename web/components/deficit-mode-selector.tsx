@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ALL_MODES, type Mode, type ModeConfig, type TransitionReason } from "@/lib/mode-engine";
 import { MODE_COPY, transitionReasonCopy } from "@/lib/mode-copy";
 import { DeficitModeModal } from "./deficit-mode-modal";
+import { Answer } from "./look/parts";
 
 interface TransitionInfo {
   allowed: boolean;
@@ -88,20 +89,16 @@ export function DeficitModeSelector() {
   );
 
   if (!data) {
-    return (
-      <p className="text-sm text-text-muted">Loading deficit modes…</p>
-    );
+    return <p className="text-soft">{toast ? toast.text : "Loading deficit modes…"}</p>;
   }
 
   return (
     <div>
-      <h2 className="text-sm font-semibold text-text mb-2">Deficit mode</h2>
-      <p className="text-xs text-text-muted mb-3">
-        Your current cutting / maintenance / bulking context. Some modes are
-        gated by your BF% tier — tap any row to read why.
+      <p className="mb-3 max-w-[66ch] text-soft">
+        Whether you lose, hold or gain weight. Some modes are gated by your BF% tier, and the row says why.
       </p>
 
-      <div className="space-y-1.5">
+      <div className="rows">
         {ALL_MODES.map((mode) => {
           const isCurrent = mode === data.current;
           const transition = data.availableTransitions[mode];
@@ -113,74 +110,34 @@ export function DeficitModeSelector() {
           const copy = MODE_COPY[mode];
 
           return (
-            <div
-              key={mode}
-              data-testid={`deficit-mode-row-${mode}`}
-              className={`flex items-center gap-2 rounded-lg px-3 py-2 min-h-[48px] transition-colors ${
-                isCurrent
-                  ? "bg-teal-bg border border-teal"
-                  : allowed
-                    ? "bg-surface-elevated border border-border-subtle hover:bg-surface-hover"
-                    : "bg-surface-elevated/50 border border-border-subtle"
-              }`}
-            >
-              <span className={`w-2 h-2 rounded-full shrink-0 ${isCurrent ? "bg-teal" : "bg-text-faint"}`} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className={`text-sm font-medium ${allowed ? "text-text" : "text-text-muted"}`}>
-                    {copy.label}
-                  </span>
-                  {isCurrent && (
-                    <span className="text-[10px] font-semibold text-teal uppercase tracking-wider">
-                      current
-                    </span>
-                  )}
-                </div>
-                {inlineReason ? (
-                  <p className="text-[11px] text-warm-dim mt-0.5">{inlineReason}</p>
-                ) : (
-                  <p className="text-[11px] text-text-muted mt-0.5 truncate">{copy.tagline}</p>
-                )}
+            <div key={mode} data-testid={`deficit-mode-row-${mode}`} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4">
+              <span aria-hidden="true" className={`h-4 w-4 flex-none rounded-[4px] ${isCurrent ? "bg-green" : "border-2 border-soft"}`} />
+              <div className="min-w-0 flex-1 basis-[220px]">
+                <p>
+                  <span className={allowed ? "font-[650]" : ""}>{copy.label}</span>
+                  {isCurrent && <span className="text-green">, current</span>}
+                </p>
+                <p className={`text-[16px] ${inlineReason ? "text-hot" : "text-soft"}`}>{inlineReason ?? copy.tagline}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setInfoMode(mode)}
-                aria-label={`About ${copy.label}`}
-                className="w-7 h-7 shrink-0 rounded-md text-text-muted hover:text-text hover:bg-surface-hover flex items-center justify-center text-xs"
-              >
-                i
-              </button>
-              <button
-                type="button"
-                disabled={loading || isCurrent || !allowed}
-                onClick={() => void switchMode(mode)}
-                className={`text-[11px] font-semibold px-3 py-1 rounded border transition-colors ${
-                  isCurrent
-                    ? "bg-teal text-base border-teal cursor-default"
-                    : allowed
-                      ? "bg-transparent text-teal border-teal hover:bg-teal-bg disabled:opacity-50"
-                      : "bg-transparent text-text-faint border-border-subtle cursor-not-allowed"
-                }`}
-              >
-                {isCurrent ? "Active" : allowed ? "Switch" : "Blocked"}
-              </button>
+              <div className="flex items-center gap-5">
+                <button type="button" onClick={() => setInfoMode(mode)} aria-label={`About ${copy.label}`} className="link">
+                  About
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || isCurrent || !allowed}
+                  onClick={() => void switchMode(mode)}
+                  className={`small min-w-[104px] ${isCurrent ? "btn" : "ghost"}`}
+                >
+                  {isCurrent ? "Active" : allowed ? "Switch" : "Blocked"}
+                </button>
+              </div>
             </div>
           );
         })}
       </div>
 
-      {toast && (
-        <div
-          role="status"
-          className={`mt-3 text-xs px-3 py-2 rounded-lg border ${
-            toast.tone === "success"
-              ? "bg-success/10 border-success/30 text-success"
-              : "bg-danger/10 border-danger/30 text-danger"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
+      {toast && <Answer tone={toast.tone}>{toast.text}</Answer>}
 
       <DeficitModeModal mode={infoMode} onClose={() => setInfoMode(null)} />
     </div>

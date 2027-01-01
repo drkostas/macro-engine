@@ -113,12 +113,7 @@ function describeBanners(adaptive: AdaptivePayload): BannerDescriptor[] {
   return banners;
 }
 
-const TONE_CLASSES: Record<Tone, string> = {
-  info:   "bg-teal-bg/30 border-teal-dim/40 text-teal-dim",
-  amber:  "bg-warm/10 border-warm/30 text-warm",
-  warm:   "bg-warm/15 border-warm/50 text-warm",
-  danger: "bg-danger/15 border-danger/40 text-danger",
-};
+const TONE_CLASSES: Record<Tone, string> = { info: "good", amber: "", warm: "", danger: "alarm" };
 
 /**
  * Stack of advisory banners driven by plan.context.adaptive. Each banner
@@ -134,24 +129,15 @@ export function AdaptiveBanner({ adaptive }: Props) {
   if (visible.length === 0) return null;
 
   return (
-    <div className="space-y-2" data-testid="adaptive-banner-stack">
+    <div className="space-y-5" data-testid="adaptive-banner-stack">
       {visible.map((b) => (
-        <div
-          key={b.kind}
-          role="status"
-          data-testid={`adaptive-banner-${b.kind}`}
-          className={`flex items-start gap-3 border rounded-lg px-3 py-2 text-xs ${TONE_CLASSES[b.tone]}`}
-        >
-          <div className="flex-1">
-            <p className="font-semibold leading-tight">{b.title}</p>
-            <p className="text-[11px] opacity-80 mt-0.5 leading-relaxed">{b.body}</p>
+        <div key={b.kind} role="status" data-testid={`adaptive-banner-${b.kind}`} className={`note flex max-w-[860px] items-start justify-between gap-6 ${TONE_CLASSES[b.tone]}`}>
+          <div>
+            <p className="font-[650]">{b.title}</p>
+            <p className="text-soft">{b.body}</p>
           </div>
-          <button
-            aria-label={`Dismiss ${b.kind} banner`}
-            onClick={() => setDismissed((prev) => new Set(prev).add(b.kind))}
-            className="text-sm opacity-60 hover:opacity-100 transition-opacity"
-          >
-            ×
+          <button type="button" aria-label={`Dismiss ${b.kind} banner`} onClick={() => setDismissed((prev) => new Set(prev).add(b.kind))} className="link flex-none">
+            Hide
           </button>
         </div>
       ))}

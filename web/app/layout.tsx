@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { NavBar } from "@/components/nav-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { UndoToastProvider } from "@/lib/use-undo-toast";
 import { clientErrorScript } from "@/lib/visit-counter";
 import "./globals.css";
+
+/** Archivo, one file for all weights. It is served from here, so no visitor asks a font service. */
+const archivo = localFont({ src: "./fonts/archivo.woff2", variable: "--font-archivo", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
   title: "MacroEngine",
@@ -17,7 +21,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0A1720",
+  // The plum of globals.css, so the bar of the phone has the colour of the page.
+  themeColor: "#3a1247",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -27,16 +32,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className={`dark ${archivo.variable}`}>
       <head>
         <link rel="apple-touch-icon" href="/icon-192.png" />
         {/* Optional error reports: forwarded only when a collector is configured. */}
         <script dangerouslySetInnerHTML={{ __html: clientErrorScript() }} />
       </head>
-      <body className="bg-base text-text min-h-screen antialiased">
+      <body className="antialiased">
         <UndoToastProvider>
-          <NavBar />
-          <div className="pb-16 md:pb-0">
+          <div className="scene">
+            <NavBar />
             {children}
             <SiteFooter />
           </div>

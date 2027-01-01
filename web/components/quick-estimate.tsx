@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { InfoTip } from "./info-tip";
+import { Slider } from "./look/parts";
 
 interface QuickEstimateProps {
   date: string;
@@ -39,63 +40,34 @@ export function QuickEstimate({ date, currentEstimate, targetCalories, onSaved }
   };
 
   return (
-    <div className="bg-surface/60 rounded-2xl border border-warm-dim/30 p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <h3 className="text-xs font-semibold text-warm uppercase tracking-wider">
-          No meals logged
-        </h3>
+    <div className="note mb-6 max-w-[760px]">
+      <p className="flex flex-wrap items-center gap-x-1">
+        <span className="font-[650]">No meals logged</span>
         <InfoTip text="Set an estimated total for this day so your deficit and weight trend stay accurate. You can adjust this anytime." />
-        {saved && <span className="text-[10px] text-success ml-auto">Saved</span>}
-      </div>
-
-      {/* Quick presets */}
-      <div className="flex gap-2 mb-3">
+        {saved && <span className="ml-auto text-green">Saved</span>}
+      </p>
+      <p className="mb-4 text-soft">About how much did you eat?</p>
+      <div className="mb-5 flex flex-wrap gap-2">
         {PRESETS.map(({ label, pct, desc }) => {
           const val = Math.round(targetCalories * pct);
-          const isActive = Math.abs(calories - val) < 50;
           return (
-            <button
-              key={label}
-              onClick={() => { setCalories(val); save(val); }}
-              className={`flex-1 py-2.5 text-xs rounded-lg border transition-colors min-h-[44px] ${
-                isActive
-                  ? "bg-warm-bg border-amber-700 text-amber-300"
-                  : "bg-surface-elevated border-border-glow text-text-secondary hover:text-text"
-              }`}
-              title={desc}
-            >
-              {label}
-              <span className="block text-[10px] opacity-60">{val}</span>
+            <button key={label} type="button" title={desc} aria-pressed={Math.abs(calories - val) < 50} onClick={() => { setCalories(val); save(val); }} className="chip">
+              {label} <span className="font-[450] tnum">{val}</span>
             </button>
           );
         })}
       </div>
-
-      {/* Slider */}
-      <div className="space-y-1">
-        <input
-          type="range"
-          min={0}
-          max={Math.round(targetCalories * 2)}
-          step={50}
-          value={calories}
-          onChange={(e) => setCalories(Number(e.target.value))}
-          className="w-full h-2 bg-surface-elevated rounded-lg appearance-none cursor-pointer accent-amber-500"
-        />
-        <div className="flex justify-between items-center">
-          <span className="text-xs text-text-muted">0</span>
-          <span className="text-sm font-semibold text-warm tabular-nums">{calories.toLocaleString()} kcal</span>
-          <span className="text-xs text-text-muted">{(targetCalories * 2).toLocaleString()}</span>
-        </div>
-      </div>
-
-      {/* Save button (for custom slider values) */}
+      <Slider
+        name="Calories"
+        shown={`${calories.toLocaleString("en-US")} kcal`}
+        min={0}
+        max={Math.round(targetCalories * 2)}
+        step={50}
+        value={calories}
+        onChange={(e) => { setCalories(Number(e.target.value)); setSaved(false); }}
+      />
       {!saved && (
-        <button
-          onClick={() => save(calories)}
-          disabled={saving}
-          className="w-full mt-2 py-2.5 text-xs font-medium rounded-lg bg-warm hover:bg-warm-light text-white transition-colors disabled:opacity-50 min-h-[44px]"
-        >
+        <button type="button" onClick={() => save(calories)} disabled={saving} className="btn mt-5">
           {saving ? "Saving..." : "Set estimate"}
         </button>
       )}
