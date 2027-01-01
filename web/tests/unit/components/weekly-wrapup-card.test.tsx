@@ -26,7 +26,7 @@ describe("WeeklyWrapupCard", () => {
         ok: true,
         json: () => Promise.resolve({
           wrapup: FAKE_WRAPUP,
-          takeaway: "Strong week on track. protein averaged 2.1 g/kg. 4 training days. weight down 0.6 kg.",
+          takeaway: "Strong week on track. Protein averaged 2.1 g/kg. 4 training days. Weight down 0.6 kg.",
         }),
       } as Response),
     );
