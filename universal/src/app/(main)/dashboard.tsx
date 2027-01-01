@@ -1,215 +1,389 @@
-import { useState } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
-import {
-  Text, Card, Badge, SegmentedControl, Ring, ProgressBar, MacroBar,
-  Button, Pill, PillGroup, Stepper, Modal, Sparkline,
-} from "soma-style";
-import { usePlan, useWrapup, closeDay, useWeeklySummary, usePullRefresh, type MacroSet } from "../../lib/api";
-import { ServerError } from "../../components/server-error";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { View } from "react-native";
+import { closeDay, reopenDay, selectActivity, skipSlot, usePlan, usePullRefresh, useWeeklySummary, useWrapup, type Plan, type WeekSummary, type Wrapup } from "../../lib/api";
 import { dayTitle, today } from "../../lib/day";
+import { number, SLOT_LABELS } from "../../look/day";
+import { LineChart } from "../../look/line-chart";
+import { NoAnswer } from "../../look/no-answer";
+import { Page, useMessage } from "../../look/page";
+import { Button, Chip, Facts, Fold, Note, Part, Round, Rows, Sheet, TextLink, type Fact } from "../../look/parts";
+import { bandWords, dayType, dayWords, modeWords, SLOTS, targetSum, type DayWords } from "../../look/plan";
+import { SandwichPicture } from "../../look/sandwich-picture";
+import { Words, type Tone } from "../../look/words";
 
-const GRADE_TONE: Record<string, "success" | "teal" | "warm" | "danger"> = {
-  A: "success", B: "teal", C: "warm", D: "danger", F: "danger",
-};
-
-const MACRO_KEYS = [
-  { key: "calories", label: "Cal", color: "#77c8d1" },
-  { key: "protein", label: "Pro", color: "#b17850" },
-  { key: "carbs", label: "Carb", color: "#6366b0" },
-  { key: "fat", label: "Fat", color: "#cbe896" },
-  { key: "fiber", label: "Fiber", color: "#82d0c8" },
-] as const;
-
-// The words of the badges on the web page (band-pill.tsx and mode-copy.ts).
-const BANDS: Record<string, string> = { rest: "Rest", light: "Light", moderate: "Moderate", hard: "Hard", very_hard: "Very hard" };
-const MODES: Record<string, string> = { standard: "Standard cut", aggressive: "Aggressive cut", reverse: "Reverse diet", maintenance: "Maintenance", bulk: "Lean bulk", injured: "Injured" };
+const NOT_SAVED = "This was not saved. Please try again.";
 
 export default function DashboardScreen() {
+  const router = useRouter();
   const date = today();
-  const { data, loading, error, refetch } = usePlan(date);
+  const reading = usePlan(date);
   const { data: wrap, refetch: refetchWrap } = useWrapup(date);
-  const { data: weekly, refetch: refetchWeekly } = useWeeklySummary(12);
-  const { refreshing, onRefresh } = usePullRefresh(refetch, refetchWrap, refetchWeekly);
-  const [tab, setTab] = useState<"Week" | "Progress" | "Year">("Week");
-  const [band, setBand] = useState("Active");
-  const [steps, setSteps] = useState(10000);
-  const [refeed, setRefeed] = useState(false);
-  const [closeOpen, setCloseOpen] = useState(false);
+  const { data: weeks, refetch: refetchWeeks } = useWeeklySummary(12);
+  const refresh = usePullRefresh(reading.refetch, refetchWrap, refetchWeeks);
+  const says = useMessage();
+  const [asks, setAsks] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [closeStatus, setCloseStatus] = useState<string | null>(null);
 
-  async function onCloseDay() {
+  // Somebody who comes back from the foods sees what was logged there. The first visit reads by itself.
+  const visited = useRef(false);
+  const { refetch } = reading;
+  useFocusEffect(
+    useCallback(() => {
+      if (visited.current) refetch();
+      visited.current = true;
+    }, [refetch]),
+  );
+
+  const plan = reading.data;
+  if (!plan) return <NoAnswer here="/dashboard" what="The day" reading={reading} />;
+
+  const day = dayWords(plan);
+  const open = (slot: string) => router.navigate({ pathname: "/foods", params: { slot } });
+  /** Sends a change and reads the day again, or says that it was not saved. */
+  const change = async (sent: Promise<boolean>, words?: string, undo?: () => void) => {
+    if (!(await sent)) return says.say(NOT_SAVED);
+    if (words) says.say(words, undo);
+    refetch();
+    refetchWrap();
+  };
+  const skip = (slot: string, back = false) =>
+    change(skipSlot(plan.date, slot), `${SLOT_LABELS[slot]} ${back ? "reopened" : "skipped"}`, () => void skip(slot, !back));
+  const reopen = () => change(reopenDay(plan.date), "Day reopened");
+  const close = async () => {
     setClosing(true);
-    const status = await closeDay(data?.date ?? date);
+    const status = await closeDay(plan.date);
     setClosing(false);
-    setCloseStatus(status);
-    if (status) {
-      setCloseOpen(false);
-      refetch();
-      refetchWrap();
-    }
-  }
-
-  const lastWeek = weekly[weekly.length - 1];
-  const context = data?.context;
-  const targets = data?.targets;
-  const eaten = data?.eaten;
-  const remaining = data?.remaining;
-  const pct = (k: keyof MacroSet) =>
-    targets && targets[k] > 0 ? Math.min((eaten?.[k] ?? 0) / targets[k], 1) : 0;
+    setAsks(false);
+    await change(Promise.resolve(status !== null), status === "already_closed" ? "Already closed" : "Day closed", () => void reopen());
+  };
 
   return (
-    <ScrollView
-      className="flex-1 bg-base"
-      contentContainerClassName="items-center px-5 py-6"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#77c8d1" />}
-    >
-      <View className="w-full max-w-2xl gap-4">
-        <View className="flex-row items-center gap-2">
-          <Text variant="title">{dayTitle(data?.date ?? date)}</Text>
-          {context ? <Badge label={BANDS[context.band] ?? context.band} tone="neutral" /> : null}
-          {context ? <Badge label={`${context.tier} · ${MODES[context.mode] ?? context.mode}`} tone="teal" /> : null}
-        </View>
-
-        <ServerError error={error} />
-
-        {/* Hero */}
-        <Card variant="glow" className="gap-4">
-          <SegmentedControl options={["Week", "Progress", "Year"] as const} value={tab} onChange={setTab} />
-          <View className="flex-row items-end gap-2">
-            <Text variant="display">{loading ? "…" : (eaten?.calories ?? 0).toLocaleString()}</Text>
-            <Text variant="title" className="text-text-muted">/ {(targets?.calories ?? 0).toLocaleString()} kcal</Text>
+    <>
+      <Page
+        here="/dashboard"
+        title={day.title}
+        alarm={day.over}
+        refresh={refresh}
+        says={says}
+        strip={
+          <View testID="day-strip" className="flex-row flex-wrap justify-between gap-x-6 gap-y-1 px-6 pb-3">
+            <Words>
+              <Words strong tone={day.over ? "alarm" : "on"}>{day.title}</Words>
+              <Words tone="soft">{`, ${number(plan.eaten.calories)} of ${number(plan.targets.calories)}, ${day.percent}%`}</Words>
+            </Words>
+            <Words size={16} tone="soft">
+              {(["protein", "carbs", "fat"] as const).map((key) => `${Math.round(plan.eaten[key])} ${key[0].toUpperCase()}`).join("   ")}
+            </Words>
           </View>
-          <Text variant="caption" className="text-danger">
-            {(remaining?.calories ?? 0).toLocaleString()} remaining · {targets?.calories ? Math.round(((eaten?.calories ?? 0) / targets.calories) * 100) : 0}% complete
-          </Text>
-          <View className="mt-1 flex-row justify-between">
-            {MACRO_KEYS.map((m) => (
-              <View key={m.key} className="items-center gap-1">
-                <Ring pct={pct(m.key as keyof MacroSet)} size={46} color={m.color} label={`${Math.round(pct(m.key as keyof MacroSet) * 100)}%`} />
-                <Text variant="micro">{m.label}</Text>
-              </View>
-            ))}
-          </View>
-        </Card>
-
-        {/* Calorie trend */}
-        {weekly.length >= 2 ? (
-          <Card className="gap-2">
-            <View className="flex-row items-center justify-between">
-              <Text variant="eyebrow">Calorie trend · {weekly.length}-wk avg</Text>
-              <Text variant="caption" className="tabular-nums text-text-secondary">
-                {Math.round(weekly[weekly.length - 1].avgCalories).toLocaleString()} kcal/wk
-              </Text>
+        }
+        head={
+          <>
+            <Words className="mt-2.5">{day.still}</Words>
+            <View className="mt-2 flex-row flex-wrap items-center justify-between gap-x-6">
+              <Words>
+                {dayTitle(plan.date)}
+                <Words tone="soft">{`, ${dayType(plan.trainingDayType)}`}</Words>
+              </Words>
+              <TextLink label={day.closed ? "Reopen" : "Close day"} onPress={day.closed ? reopen : () => setAsks(true)} />
             </View>
-            <Sparkline data={weekly.map((w) => w.avgCalories)} baseline color="#77c8d1" />
-          </Card>
-        ) : null}
-
-        {/* Activity */}
-        <Card className="gap-3">
-          <Text variant="eyebrow">Activity · BMR {data?.tdee?.bmr ?? "—"} − Deficit {data?.tdee?.deficit ?? "—"}</Text>
-          <View className="flex-row items-center justify-between">
-            <Button label="Run OFF" variant="secondary" size="sm" />
-            <Stepper value={steps} onChange={setSteps} step={1000} min={0} />
-          </View>
-          <PillGroup>
-            {["Sedentary", "Light", "Active", "Very Active"].map((b) => (
-              <Pill key={b} label={b} active={band === b} onPress={() => setBand(b)} />
-            ))}
-          </PillGroup>
-        </Card>
-
-        {/* Meals from real slot budgets */}
-        {(data?.slotBudgets ?? [])
-          .filter((s) => s.calories > 0)
-          .map((slot) => (
-            <Card key={slot.slot} className="gap-2">
-              <View className="flex-row items-center justify-between">
-                <Text variant="title" className="capitalize">{slot.slot.replace("_", " ")}</Text>
-                <Text variant="caption" className="tabular-nums text-text-secondary">{Math.round(slot.calories)} kcal</Text>
-              </View>
-              <MacroBar
-                segments={[
-                  { macro: "protein", value: slot.protein },
-                  { macro: "carbs", value: slot.carbs },
-                  { macro: "fat", value: slot.fat },
-                  { macro: "fiber", value: slot.fiber },
-                ]}
-                className="my-1"
+            <View className="pt-5">
+              <SandwichPicture
+                name="The meals of today"
+                goal={plan.targets.calories}
+                empty="Nothing was logged"
+                onOpen={day.closed ? undefined : open}
+                layers={day.layers.map((l) => ({
+                  ...l,
+                  id: l.slot,
+                  value: l.kcal > 0 ? number(l.kcal) : "",
+                  says: `${l.name}, ${l.state === "eaten" ? "eaten" : `${l.state}, about`} ${number(l.kcal)} kilocalories`,
+                }))}
               />
-              <View className="flex-row items-center gap-2">
-                <Button label={`Log ${slot.slot}`} variant="secondary" size="sm" className="flex-1" />
-                <Button label="Skip" variant="ghost" size="sm" />
-              </View>
-            </Card>
-          ))}
-
-        {/* Weekly deficit */}
-        <Card className="gap-3">
-          <Text variant="eyebrow">Weekly deficit</Text>
-          {lastWeek && lastWeek.daysClosed > 0 && lastWeek.avgGoalDeficit > 0 ? (
-            <>
-              <ProgressBar pct={Math.max(0, Math.min(lastWeek.avgActualDeficit / lastWeek.avgGoalDeficit, 1))} color="#6ad4a0" />
-              <Text variant="caption" className="tabular-nums text-text-secondary">
-                {lastWeek.avgActualDeficit} of {lastWeek.avgGoalDeficit} kcal a day
-              </Text>
-            </>
-          ) : (
-            <Text variant="caption" className="text-text-secondary">No closed day this week yet.</Text>
-          )}
-          <Button label="Plan a refeed" variant="primary" onPress={() => setRefeed(true)} />
-        </Card>
-
-        {/* Week wrap-up */}
-        {wrap ? (
-          <Card className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <Text variant="eyebrow">Week wrap-up</Text>
-              <Badge label={`Grade ${wrap.wrapup.grade}`} tone={GRADE_TONE[wrap.wrapup.grade] ?? "neutral"} />
             </View>
-            <View className="flex-row justify-between">
-              {[
-                ["Adherence", `${Math.round(wrap.wrapup.adherencePct)}%`],
-                ["Avg kcal", `${Math.round(wrap.wrapup.avgKcal)}`],
-                ["Avg protein", `${Math.round(wrap.wrapup.avgProteinG)}g`],
-                ["Closed", `${wrap.wrapup.daysClosed}/${wrap.wrapup.daysTotal}`],
-              ].map(([label, val]) => (
-                <View key={label} className="items-center gap-0.5">
-                  <Text variant="micro" className="text-text-muted">{label}</Text>
-                  <Text variant="caption" className="tabular-nums text-text">{val}</Text>
-                </View>
-              ))}
-            </View>
-            <Text variant="micro">{wrap.takeaway}</Text>
-          </Card>
-        ) : null}
-
-        {closeStatus ? (
-          <View className="flex-row items-center justify-center">
-            <Badge label={closeStatus === "closed" ? "Day closed" : "Already closed"} tone="success" />
+          </>
+        }
+      >
+        <View className="px-6 pb-14 pt-8">
+          <Numbers facts={day.facts} />
+          <View className="pt-12">
+            <Part title="Meals" under={day.next ? `Left for today are ${number(plan.remaining.protein)} g protein, ${number(plan.remaining.carbs)} g carbs and ${number(plan.remaining.fat)} g fat.` : undefined}>
+              <Rows>
+                {SLOTS.map((slot) => (
+                  <Meal key={slot} slot={slot} plan={plan} day={day} onOpen={() => open(slot)} onSkip={(back) => skip(slot, back)} />
+                ))}
+              </Rows>
+            </Part>
           </View>
-        ) : null}
-        <Button label="Close day" variant="secondary" onPress={() => setCloseOpen(true)} />
+        </View>
+
+        <View className="bg-plum px-6 py-14">
+          <Part title="Body and training">
+            <Words>
+              <Words tone="soft">Load </Words>
+              {bandWords(plan.context.band)}
+            </Words>
+            <Words className="mt-1">{modeWords(plan.context)}</Words>
+            <Activity plan={plan} disabled={day.closed} onChange={(run, steps) => change(selectActivity(plan.date, run, plan.selectedWorkouts, steps))} />
+            <Rows>
+              <Fold title={`Why ${number(plan.tdee.targetCalories)} kilocalories`}>
+                {targetSum(plan.tdee).map((s) => (
+                  <Line key={s.name} {...s} />
+                ))}
+                <View className="mt-2 border-t-[1.5px] border-line pt-2">
+                  <Line strong name="Daily target" value={number(plan.tdee.targetCalories)} />
+                </View>
+              </Fold>
+              <Refeed refeed={plan.context.refeed} />
+            </Rows>
+          </Part>
+        </View>
+
+        <View className="gap-16 px-6 py-14">
+          {wrap ? <WrapUp {...wrap} /> : null}
+          <Weeks weeks={weeks} />
+        </View>
+      </Page>
+
+      <Sheet title="Close this day?" open={asks} onClose={() => setAsks(false)}>
+        <Words className="mt-3">Closing keeps today&apos;s totals and adds the day to your wrap-up. You can reopen it later.</Words>
+        <View className="mt-7 flex-row flex-wrap items-center gap-5">
+          <Button label={closing ? "Closing..." : "Close day"} disabled={closing} onPress={close} />
+          <TextLink label="Cancel" onPress={() => setAsks(false)} />
+        </View>
+      </Sheet>
+    </>
+  );
+}
+
+/** The five numbers of the day. Protein is the one that people look for first. */
+function Numbers({ facts }: { facts: Fact[] }) {
+  const cell = ({ name, value, under, tone }: Fact, place: string, size = 22) => (
+    <View key={name} accessible className={place}>
+      <Words size={15}>{name}</Words>
+      <Words size={size} strong tone={tone} className="mt-0.5">
+        {value}
+      </Words>
+      {under ? <Words size={15} tone="soft">{under}</Words> : null}
+    </View>
+  );
+  const [protein, fiber, ...rest] = facts;
+  return (
+    <View className="gap-6">
+      <View className="flex-row flex-wrap gap-x-3 gap-y-6">
+        {cell(protein, "min-w-[52%]", 26)}
+        {cell(fiber, "")}
       </View>
+      <View className="flex-row flex-wrap gap-x-3 gap-y-6">{rest.map((f, i) => cell(f, ["min-w-[26%]", "min-w-[23%]", ""][i]))}</View>
+    </View>
+  );
+}
 
-      <Modal visible={closeOpen} onClose={() => setCloseOpen(false)} title="Close this day?">
-        <Text variant="body" className="text-text-secondary">Finalizing locks in today&apos;s totals and adds the day to your wrap-up. You can reopen it later.</Text>
-        <View className="mt-4 flex-row justify-end gap-2">
-          <Button label="Cancel" variant="ghost" onPress={() => setCloseOpen(false)} />
-          <Button label={closing ? "Closing…" : "Close day"} variant="primary" disabled={closing} onPress={onCloseDay} />
-        </View>
-      </Modal>
+const MARKS = { eaten: "bg-green", next: "bg-hot", later: "border-2 border-soft" };
 
-      <Modal visible={refeed} onClose={() => setRefeed(false)} title="Plan a refeed">
-        <Text variant="body" className="text-text-secondary">
-          A refeed raises carbs for a day to ease a long deficit. Your targets update instantly.
-        </Text>
-        <View className="mt-4 flex-row justify-end gap-2">
-          <Button label="Cancel" variant="ghost" onPress={() => setRefeed(false)} />
-          <Button label="Add refeed" variant="primary" onPress={() => setRefeed(false)} />
+function Meal({ slot, plan, day, onOpen, onSkip }: { slot: string; plan: Plan; day: DayWords; onOpen: () => void; onSkip: (back: boolean) => void }) {
+  const name = SLOT_LABELS[slot];
+  const meals = plan.mealsBySlot[slot] ?? [];
+  const planned = plan.plannedBySlot[slot] ?? [];
+  const logged = meals.length > 0;
+  if (!logged && plan.skippedSlots.includes(slot)) {
+    return (
+      <View className="flex-row items-center justify-between gap-4 py-4">
+        <Words size={22} strong tone="soft">
+          {name}
+        </Words>
+        <View className="flex-row items-center gap-5">
+          <Words tone="soft">Skipped</Words>
+          {day.closed ? null : <TextLink label="Undo" onPress={() => onSkip(true)} />}
         </View>
-      </Modal>
-    </ScrollView>
+      </View>
+    );
+  }
+  const budget = plan.slotBudgets.find((b) => b.slot === slot);
+  const state = logged ? "eaten" : slot === day.next ? "next" : "later";
+  const sum = (key: "calories" | "protein") => number(meals.reduce((n, m) => n + (m[key] ?? 0), 0));
+  return (
+    <View className="gap-2 py-6">
+      <View className="flex-row items-center gap-2.5">
+        <View className={`h-4 w-4 rounded ${MARKS[state]}`} />
+        <Words size={22} strong accessibilityRole="header">
+          {name}
+        </Words>
+      </View>
+      <Words tone="soft">{logged ? `${sum("calories")} kcal, ${sum("protein")} g protein` : `about ${number(budget?.calories ?? 0)} kcal`}</Words>
+      {meals.map((m) => (
+        <Words key={m.id}>{m.food_name}</Words>
+      ))}
+      {planned.map((m) => (
+        <Words key={m.id}>
+          <Words tone="soft">Planned </Words>
+          {m.food_name}
+        </Words>
+      ))}
+      {!logged && budget && budget.calories > 0 ? (
+        <Words tone="soft">{`${number(budget.protein)} g protein, ${number(budget.carbs)} g carbs, ${number(budget.fat)} g fat${budget.fiber > 0 ? `, ${number(budget.fiber)} g fiber` : ""}`}</Words>
+      ) : null}
+      {day.closed ? null : (
+        <View className="mt-2 flex-row flex-wrap items-center gap-5">
+          <Button label={logged ? "+ Add more" : `Log ${name}`} kind={logged ? "ghost" : state === "next" ? "hot" : "plain"} onPress={onOpen} />
+          {logged ? null : <TextLink label="Skip" onPress={() => onSkip(false)} />}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Whether there is a run, and how many steps come. Both change the target. */
+function Activity({ plan, disabled, onChange }: { plan: Plan; disabled: boolean; onChange: (run: boolean, steps: number | null) => void }) {
+  // What was pressed counts at once, and the answer of the server comes later.
+  const [pressed, setPressed] = useState<{ run?: boolean; steps?: number }>({});
+  const run = pressed.run ?? plan.runEnabled;
+  const steps = pressed.steps ?? plan.expectedSteps;
+  const shown = steps ?? 10000;
+  const press = (now: { run?: boolean; steps?: number }) => {
+    setPressed({ ...pressed, ...now });
+    onChange(now.run ?? run, now.steps ?? steps);
+  };
+  return (
+    <View className="mb-6 mt-7">
+      <Words size={20} strong accessibilityRole="header">
+        Activity
+      </Words>
+      <View className="mt-3 flex-row">
+        <Chip label={`Run ${run ? "ON" : "OFF"}`} on={run} disabled={disabled} onPress={() => press({ run: !run })} />
+      </View>
+      <View className="mt-5 flex-row items-center gap-3">
+        <Words>Steps</Words>
+        <Round sign="less" quiet says="1,000 steps less" disabled={disabled || shown === 0} onPress={() => press({ steps: Math.max(0, shown - 1000) })} />
+        <Words size={20} strong className="min-w-[72px] text-center">
+          {number(shown)}
+        </Words>
+        <Round sign="more" quiet says="1,000 steps more" disabled={disabled} onPress={() => press({ steps: shown + 1000 })} />
+      </View>
+    </View>
+  );
+}
+
+const Line = ({ name, value, strong, tone }: { name: string; value: string; strong?: boolean; tone?: Tone }) => (
+  <View className="flex-row justify-between gap-4 py-1">
+    <Words strong={strong}>{name}</Words>
+    <Words strong={strong} tone={tone}>
+      {value}
+    </Words>
+  </View>
+);
+
+function Refeed({ refeed }: { refeed: Plan["context"]["refeed"] }) {
+  const plan = refeed?.suggestedTargets;
+  return (
+    <>
+      {refeed?.detected ? (
+        <View className="my-4">
+          <Note tone="green">Refeed logged today</Note>
+        </View>
+      ) : null}
+      <Fold title="Plan a refeed">
+        <Words tone="soft" className="mb-4">
+          A refeed raises carbs for a day to ease a long deficit. Carb-heavy, moderate protein, low fat.
+        </Words>
+        {plan ? (
+          <Facts
+            facts={[
+              { name: "Kcal", value: number(plan.kcal) },
+              { name: "Protein", value: number(plan.proteinG), unit: "g" },
+              { name: "Carbs", value: number(plan.carbsG), unit: "g" },
+              { name: "Fat", value: number(plan.fatG), unit: "g" },
+            ]}
+          />
+        ) : null}
+      </Fold>
+    </>
+  );
+}
+
+const GRADES: Record<string, Tone> = { A: "green", B: "green", C: "hot", D: "hot", F: "alarm" };
+
+/** "Jul 13" */
+const shortDay = (date: string) => dayTitle(date).split(", ")[1];
+
+function WrapUp({ wrapup: w, takeaway }: { wrapup: Wrapup; takeaway: string }) {
+  const change = w.weightDeltaKg;
+  return (
+    <Part title="Weekly wrap-up" under={`${w.weekStart && w.weekEnd ? `${shortDay(w.weekStart)} to ${shortDay(w.weekEnd)}` : "This week"}. ${takeaway}`}>
+      <Facts
+        facts={[
+          { name: "Grade", value: w.grade, tone: GRADES[w.grade] },
+          { name: "Adherence", value: `${Math.round(w.adherencePct)}%`, under: `${w.daysClosed} / ${w.daysTotal} days closed` },
+          { name: "Average", value: number(w.avgKcal), unit: "kcal" },
+          { name: "Protein", value: number(w.avgProteinG), unit: "g", under: `${w.avgProteinGPerKg.toFixed(1)} g/kg` },
+          { name: "Training days", value: String(w.trainingDays) },
+          { name: "Weight", value: change === null ? "–" : `${change < 0 ? "−" : change > 0 ? "+" : ""}${Math.abs(change).toFixed(1)}`, unit: change === null ? undefined : "kg" },
+        ]}
+      />
+    </Part>
+  );
+}
+
+/** The calories and the deficit of the last weeks. */
+function Weeks({ weeks }: { weeks: WeekSummary[] }) {
+  const last = weeks[weeks.length - 1];
+  if (!last) {
+    return (
+      <Part title="Week by week">
+        <Words tone="soft">No weekly data yet. Close more days to see your trends.</Words>
+      </Part>
+    );
+  }
+  const counts = last.daysClosed > 0 && last.avgGoalDeficit > 0;
+  const share = counts ? Math.max(0, Math.min(last.avgActualDeficit / last.avgGoalDeficit, 1)) : 0;
+  const good = (w: WeekSummary): Tone => (w.avgActualDeficit >= w.avgGoalDeficit ? "green" : "hot");
+  const cells = ["w-[28%]", "flex-1 text-right", "flex-1 text-right", "flex-1 text-right", "flex-1 text-right"];
+  return (
+    <Part title="Week by week">
+      <Words strong>Deficit of this week</Words>
+      <View className="mt-3 h-3 bg-line">
+        <View className="h-3 bg-green" style={{ width: `${share * 100}%` }} />
+      </View>
+      <Words tone="soft" className="mt-2">
+        {counts ? `${number(last.avgActualDeficit)} of ${number(last.avgGoalDeficit)} kcal a day` : "No closed day this week yet."}
+      </Words>
+
+      {weeks.length >= 2 ? (
+        <View className="mt-9">
+          <Words strong>Calories a day</Words>
+          <Words tone="soft" className="mb-4 mt-1">
+            {`The average of each of ${weeks.length} weeks, now ${number(last.avgCalories)}`}
+          </Words>
+          <LineChart
+            values={weeks.map((w) => w.avgCalories)}
+            from={shortDay(weeks[0].week)}
+            to={shortDay(last.week)}
+            says={`Calories a day over ${weeks.length} weeks, from ${number(weeks[0].avgCalories)} to ${number(last.avgCalories)}`}
+          />
+        </View>
+      ) : null}
+
+      <View className="mt-9 flex-row gap-2 pb-2">
+        {["Week", "Hit", "Kcal", "Deficit", "Weight"].map((name, i) => (
+          <Words key={name} size={15} tone="soft" className={cells[i]}>
+            {name}
+          </Words>
+        ))}
+      </View>
+      <Rows>
+        {weeks.slice(-4).reverse().map((w) => (
+          <View key={w.week} accessible className="flex-row gap-2 py-2.5">
+            <View className="w-[28%]">
+              <Words size={16}>{shortDay(w.week)}</Words>
+              <Words size={15} tone="soft">{`${w.daysClosed} days`}</Words>
+            </View>
+            <Words size={16} className={cells[1]} tone={w.adherencePct >= 80 ? "green" : w.adherencePct >= 50 ? "hot" : "alarm"}>{`${w.adherencePct}%`}</Words>
+            <Words size={16} className={cells[2]}>{w.avgCalories > 0 ? number(w.avgCalories) : "–"}</Words>
+            <Words size={16} className={cells[3]} tone={good(w)}>{w.avgActualDeficit > 0 ? number(w.avgActualDeficit) : "–"}</Words>
+            <Words size={16} className={cells[4]}>{w.avgWeight === null ? "–" : w.avgWeight.toFixed(1)}</Words>
+          </View>
+        ))}
+      </Rows>
+    </Part>
   );
 }
