@@ -53,7 +53,7 @@ export function VariationStrip({ variations, activeId, macros, budget, onSwitch,
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onLog(v.id); }}
-                disabled={cal === 0}
+                disabled={cal === 0 && v.portions.length === 0}
                 aria-label={`Log V${i + 1}`}
                 className="ghost small"
               >

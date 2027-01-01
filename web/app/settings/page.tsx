@@ -105,9 +105,9 @@ export default function SettingsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const update = async (field: keyof Profile, value: unknown) => {
+  const update = async (field: keyof Profile, value: unknown, label: string) => {
     if (!profile) return;
-    setSaving(field);
+    setSaving(label);
     setProfile({ ...profile, [field]: value as never });
     try {
       await fetch("/api/nutrition/profile", {
@@ -115,8 +115,8 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [field]: value }),
       });
-      setSaved(field);
-      setTimeout(() => setSaved((s) => (s === field ? null : s)), 1500);
+      setSaved(label);
+      setTimeout(() => setSaved((s) => (s === label ? null : s)), 1500);
     } finally {
       setSaving(null);
     }
@@ -145,12 +145,12 @@ export default function SettingsPage() {
 
   const field = (key: keyof Profile, label: string, tip: string | undefined, input: Omit<React.ComponentProps<typeof NumberInput>, "label" | "value" | "onChange">) => (
     <FieldRow label={label} tip={tip}>
-      <NumberInput label={label} value={profile[key] as number | null} onChange={(v) => update(key, v)} {...input} />
+      <NumberInput label={label} value={profile[key] as number | null} onChange={(v) => update(key, v, label)} {...input} />
     </FieldRow>
   );
   const choice = (key: keyof Profile, label: string, tip: string | undefined, value: string, options: Array<[string, string]>) => (
     <FieldRow label={label} tip={tip}>
-      <select aria-label={label} value={value} onChange={(e) => update(key, e.target.value)} className="field !w-[186px]">
+      <select aria-label={label} value={value} onChange={(e) => update(key, e.target.value, label)} className="field !w-[186px]">
         {options.map(([v, words]) => (
           <option key={v} value={v}>{words}</option>
         ))}
@@ -176,7 +176,7 @@ export default function SettingsPage() {
           <div className="mb-3 flex items-baseline justify-between gap-4">
             <h2 className="part">{SECTIONS.find((s) => s.id === section)?.label}</h2>
             <p role="status" className={saving ? "text-soft" : "text-green"}>
-              {saving ? "Saving…" : saved ? "Saved" : ""}
+              {saving ? `Saving ${saving}…` : saved ? `${saved} saved` : ""}
             </p>
           </div>
 
@@ -208,7 +208,7 @@ export default function SettingsPage() {
               {choice("goal", "Goal", "Overall direction. Affects how aggressive the deficit is.", profile.goal ?? "lose", [["lose", "Lose fat"], ["maintain", "Maintain"], ["gain", "Gain muscle"]])}
               {field("target_bf_pct", "Target BF%", "Your goal body fat percentage. Combined with lean mass, this determines your target weight.", { step: 0.5, min: 5, max: 40, unit: "%" })}
               <FieldRow label="Target date" tip="When you want to reach the goal. Deficit auto-scales based on time remaining.">
-                <input type="date" aria-label="Target date" value={profile.target_date ?? ""} onChange={(e) => update("target_date", e.target.value)} className="field !w-[186px]" />
+                <input type="date" aria-label="Target date" value={profile.target_date ?? ""} onChange={(e) => update("target_date", e.target.value, "Target date")} className="field !w-[186px]" />
               </FieldRow>
             </div>
           )}

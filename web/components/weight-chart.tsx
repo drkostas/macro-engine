@@ -220,6 +220,11 @@ export function WeightChart() {
           <line x1={PAD_L} y1={goalBfY} x2={W - PAD_R} y2={goalBfY} stroke="var(--soft)" strokeWidth={1.5} strokeDasharray="1 6" strokeLinecap="round" />
         )}
 
+        {/* Where the measured days end */}
+        {projection.length > 0 && (
+          <line x1={xScale(trend.length - 1)} y1={PAD_T} x2={xScale(trend.length - 1)} y2={H - PAD_B} stroke="var(--line)" strokeWidth={1.5} strokeDasharray="3 4" />
+        )}
+
         {/* What comes if nothing changes */}
         {hasBf && bfProjPath && <path d={bfProjPath} fill="none" stroke="var(--soft)" strokeWidth={2} strokeDasharray="7 6" />}
         {showWeight && projPath && <path d={projPath} fill="none" stroke="var(--green)" strokeWidth={3} strokeDasharray="8 7" />}

@@ -108,6 +108,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium --with-deps
       - run: npm run e2e -- --project=desktop --grep="@pictures"
+        env:
+          # Any value switches the Garmin page on. The pictures answer its requests themselves.
+          GARMIN_AUTH_PROXY_URL: http://garmin.invalid
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

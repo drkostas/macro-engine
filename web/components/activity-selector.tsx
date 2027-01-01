@@ -91,13 +91,13 @@ export function ActivitySelector({
           <InfoTip text="Toggle today's planned activities. Each adds its average calories to your daily target, giving you more food budget on training days." />
         </h3>
         <p role="status" className="tnum">
-          {lastDelta ? (
+          {lastDelta && (
             <span className={lastDelta.cals > 0 ? "text-green" : "text-alarm"}>
               {lastDelta.cals > 0 ? "+" : ""}{lastDelta.cals} from {lastDelta.label}
             </span>
-          ) : (
-            totalActivityCals > 0 && <span className="text-green">+{totalActivityCals} kcal</span>
           )}
+          {lastDelta && totalActivityCals > 0 && ", "}
+          {totalActivityCals > 0 && <span className="text-green">+{totalActivityCals} kcal</span>}
         </p>
       </div>
 

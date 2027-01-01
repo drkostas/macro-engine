@@ -35,6 +35,9 @@ export const foodKey = (food: MealIngredient, at = 0) => food.ingredient_id || f
 /** meal.items is a jsonb array, but a few old rows hold it as a string. */
 export const foodsOf = (meal: MealItem): MealIngredient[] => (Array.isArray(meal.items) ? meal.items : []);
 
+/** A meal is stored with one digit behind the point. */
+const tenth = (n: number) => Math.round(n * 10) / 10;
+
 const json = { "Content-Type": "application/json" };
 
 export type MealEdit = ReturnType<typeof useMealEdit>;
@@ -63,11 +66,11 @@ export function useMealEdit(ingredients: Ingredient[], onSaved: () => void) {
           const known = ingredients.find((ing) => ing.id === food.ingredient_id);
           if (known && grams > 0) {
             const m = computeItemMacros(known, grams);
-            return { ...food, grams, calories: Math.round(m.calories), protein: m.protein, carbs: m.carbs, fat: m.fat, fiber: m.fiber };
+            return { ...food, grams, calories: Math.round(m.calories), protein: tenth(m.protein), carbs: tenth(m.carbs), fat: tenth(m.fat), fiber: tenth(m.fiber) };
           }
           // Not one of the ingredients, so the numbers follow the grams.
           const ratio = grams / Math.max(1, food.grams ?? grams);
-          const scaled = (n?: number) => Math.round((n ?? 0) * ratio * 10) / 10;
+          const scaled = (n?: number) => tenth((n ?? 0) * ratio);
           return {
             ...food,
             grams,
