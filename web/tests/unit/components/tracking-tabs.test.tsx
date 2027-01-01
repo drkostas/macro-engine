@@ -15,7 +15,7 @@ function mockFetch(url: string) {
           avgKcal: 2050, avgProteinG: 140, avgProteinGPerKg: 2.0,
           trainingDays: 3, weightDeltaKg: -0.4, grade: "B",
         },
-        takeaway: "Solid adherence. protein averaged 2.0 g/kg.",
+        takeaway: "Solid adherence. Protein averaged 2.0 g/kg.",
       }),
     } as Response);
   }
