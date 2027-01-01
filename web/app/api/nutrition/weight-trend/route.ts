@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { isoDay } from "@/lib/iso-day";
 
 /**
  * GET /api/nutrition/weight-trend?days=30
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
       const w = Number(r.weight_kg);
       const bfPct = ffm && w > 0 ? Math.round(((w - ffm) / w) * 1000) / 10 : null;
       return {
-        date: String(r.date).split("T")[0],
+        date: isoDay(r.date as string | Date),
         weight: w,
         avg7d: Number(r.avg_7d),
         bfPct,
@@ -63,13 +64,7 @@ export async function GET(req: NextRequest) {
       : profileBf;
     const targetBf = Number(profile.target_bf_pct) || null;
     const rawTargetDate = profile.target_date;
-    const targetDate = rawTargetDate
-      ? (rawTargetDate instanceof Date
-          ? rawTargetDate.toISOString().split("T")[0]
-          : String(rawTargetDate).includes("T")
-            ? String(rawTargetDate).split("T")[0]
-            : String(rawTargetDate).substring(0, 10))
-      : null;
+    const targetDate = rawTargetDate ? isoDay(rawTargetDate) : null;
 
     // Goal calculations using CURRENT weight (not stale profile)
     let targetWeight: number | null = null;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { isoDay } from "@/lib/iso-day";
 import {
   computeWeeklyWrapup,
   wrapupTakeaway,
@@ -29,11 +30,6 @@ interface WeightRow {
   weight_grams: number | string | null;
 }
 
-function isoDate(v: string | Date): string {
-  if (v instanceof Date) return v.toISOString().split("T")[0];
-  return String(v).slice(0, 10);
-}
-
 export async function GET(req: NextRequest) {
   const end = parseEndDate(req.nextUrl.searchParams.get("end"));
   try {
@@ -59,7 +55,7 @@ export async function GET(req: NextRequest) {
     `) as ProteinRow[];
     const proteinByDate: Record<string, number> = {};
     for (const r of proteinRows) {
-      proteinByDate[isoDate(r.date)] = Number(r.total_protein ?? 0);
+      proteinByDate[isoDay(r.date)] = Number(r.total_protein ?? 0);
     }
 
     const weightRows = (await sql`
@@ -72,12 +68,12 @@ export async function GET(req: NextRequest) {
     const weightByDate: Record<string, number> = {};
     for (const r of weightRows) {
       if (r.weight_grams != null) {
-        weightByDate[isoDate(r.date)] = Number(r.weight_grams) / 1000;
+        weightByDate[isoDay(r.date)] = Number(r.weight_grams) / 1000;
       }
     }
 
     const records: DayRecord[] = dayRows.map((r) => {
-      const d = isoDate(r.date);
+      const d = isoDay(r.date);
       const training = (r.training_day_type ?? "rest").toLowerCase();
       return {
         day: d,
