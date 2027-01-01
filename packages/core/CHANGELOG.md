@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.3
+
+`wrapupTakeaway` begins every part of its sentence with a capital letter, like "Mixed week. Protein averaged 1.8 g/kg."
+
 ## 0.16.2
 
 No rule and no number of the package changed. The comments, which also stand in the type files, are written for any reader, and the examples in the tests are invented.
